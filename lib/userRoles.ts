@@ -1,56 +1,71 @@
 export const appRoles = [
-  { value: 'admin', label: 'Admin' },
-  { value: 'studio_admin', label: 'Studio Admin' },
-  { value: 'department_head', label: 'Department Head' },
-  { value: 'principal', label: 'Principal' },
-  { value: 'guest_viewer', label: 'Guest List Viewer' },
-  { value: 'viewer', label: 'Studio User (Viewer)' },
+  { value: 'admin', label: 'Admin', permissions: ['overview', 'bookings', 'calendar', 'reports'] },
+  { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'calendar', 'reports'] },
+  { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'] },
+  { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'] },
+  { value: 'viewer', label: 'Studio User (Viewer)', permissions: ['bookings'] },
 ] as const
 
-export type AppRole = (typeof appRoles)[number]['value']
+export type BuiltInRole = (typeof appRoles)[number]['value']
+export type AppRole = BuiltInRole | (string & {})
 
-export const accessPermissions = [
+export const dashboardPermissions = [
+  { value: 'overview', label: 'View overview' },
   { value: 'bookings', label: 'View bookings' },
-  { value: 'guests', label: 'View guest list' },
   { value: 'calendar', label: 'View calendar' },
   { value: 'reports', label: 'View reports' },
 ] as const
 
-export type AccessPermission = (typeof accessPermissions)[number]['value']
+export type AccessPermission = (typeof dashboardPermissions)[number]['value']
 
-export function normalizeAppRole(role: unknown): AppRole {
-  const normalized = String(role ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_')
-  if (normalized === 'admin' || (normalized.startsWith('admin') && normalized !== 'admin')) return 'admin'
-  if (normalized === 'studio_admin') return 'studio_admin'
-  if (normalized === 'department_head' || normalized === 'department_team_leaders_and_supervisors') return 'department_head'
-  if (normalized === 'principal' || normalized === 'principals') return 'principal'
-  if (normalized === 'guest_viewer' || normalized === 'guest_list_viewer' || normalized === 'guest') return 'guest_viewer'
-  return 'viewer'
+export type RoleDefinition = {
+  key: string
+  name: string
+  permissions: AccessPermission[]
+  builtIn: boolean
 }
 
-export function appRoleLabel(role: unknown): string {
-  const raw = String(role ?? '').trim()
-  const canonical = appRoles.find((item) => item.value === raw)
+export function roleKey(value: unknown): string {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_')
+    .replace(/[^a-z0-9_]/g, '')
+}
+
+export function normalizeAppRole(role: unknown): AppRole {
+  const normalized = roleKey(role)
+  if (!normalized) return 'viewer'
+  if (normalized === 'admin') return 'admin'
+  if (normalized === 'studio_admin' || normalized === 'studios_admin') return 'studio_admin'
+  if (normalized === 'department_head' || normalized === 'department_team_leaders_and_supervisors') return 'department_head'
+  if (normalized === 'principal' || normalized === 'principals') return 'principal'
+  if (normalized === 'viewer' || normalized === 'user' || normalized === 'guest_viewer' || normalized === 'guest_list_viewer') return 'viewer'
+  return normalized
+}
+
+export function appRoleLabel(role: unknown, roles: RoleDefinition[] = []): string {
+  const normalized = normalizeAppRole(role)
+  const custom = roles.find((item) => item.key === normalized)
+  if (custom) return custom.name
+  const canonical = appRoles.find((item) => item.value === normalized)
   if (canonical) return canonical.label
-  if (raw.toLowerCase() === 'user') return 'Studio User (Viewer)'
-  if (raw.toLowerCase().replace(/[\s-]+/g, '_') === 'department_team_leaders_and_supervisors') return 'Department Head'
+  const raw = String(role ?? '').trim()
   return raw || 'Studio User (Viewer)'
 }
 
 export function normalizePermissions(value: unknown): AccessPermission[] {
   if (!Array.isArray(value)) return []
-  return accessPermissions
+  return dashboardPermissions
     .filter((permission) => value.includes(permission.value))
     .map((permission) => permission.value)
 }
 
 export function defaultPermissionsForRole(role: unknown): AccessPermission[] {
   const normalized = normalizeAppRole(role)
-  if (normalized === 'admin' || normalized === 'studio_admin') return accessPermissions.map((permission) => permission.value)
-  if (normalized === 'guest_viewer') return ['guests']
-  if (normalized === 'principal') return ['bookings', 'calendar']
-  if (normalized === 'department_head') return ['bookings', 'calendar']
-  return ['bookings']
+  const builtIn = appRoles.find((item) => item.value === normalized)
+  if (builtIn) return [...builtIn.permissions] as AccessPermission[]
+  return []
 }
 
 export function isSystemAdmin(role: unknown): boolean {
@@ -67,23 +82,15 @@ export function canCreateBookingRequest(role: unknown): boolean {
 }
 
 export function canViewAllBookings(role: unknown, permissions?: unknown): boolean {
-  const normalized = normalizeAppRole(role)
-  if (normalized === 'admin' || normalized === 'studio_admin') return true
-  const granted = normalizePermissions(permissions)
-  return granted.includes('bookings') || granted.includes('calendar') || granted.includes('reports')
+  if (isSystemAdmin(role)) return true
+  return normalizePermissions(permissions).includes('bookings')
 }
 
 export function canViewCalendar(role: unknown, permissions?: unknown): boolean {
-  const normalized = normalizeAppRole(role)
-  if (normalized === 'studio_admin' || normalized === 'department_head' || normalized === 'principal') return true
-  return normalizePermissions(permissions).includes('calendar')
+  return canAccessSection(role, permissions, 'calendar')
 }
 
 export function canAccessSection(role: unknown, permissions: unknown, section: AccessPermission): boolean {
-  const normalized = normalizeAppRole(role)
-  if (normalized === 'admin' || normalized === 'studio_admin') return true
-  if (normalizePermissions(permissions).includes(section)) return true
-  if (normalized === 'guest_viewer') return section === 'guests'
-  if (normalized === 'principal' || normalized === 'department_head') return section === 'bookings' || section === 'calendar'
-  return section === 'bookings'
+  if (isSystemAdmin(role) || isStudioAdmin(role)) return true
+  return normalizePermissions(permissions).includes(section)
 }

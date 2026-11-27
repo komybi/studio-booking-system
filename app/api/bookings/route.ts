@@ -5,14 +5,37 @@ import { getDb } from '@/lib/db'
 import { getTodayIso } from '@/lib/ethiopicCalendar'
 import { ensureReservationIndex, findNextAvailableTime, getAvailableStudios, getReservationConflicts, normalizeStudioName, reservationSlots, studioCNewsReservations, studioNames, timeInMinutes, type ScheduledBooking } from '@/lib/bookingAvailability'
 import { publishBookingNotification } from '@/lib/bookingNotifications'
-import { appRoleLabel, canCreateBookingRequest, canViewAllBookings, canViewCalendar, isStudioAdmin } from '@/lib/userRoles'
+import { getRoleDefinitions } from '@/lib/roleAccess'
+import { appRoleLabel, canCreateBookingRequest, canViewAllBookings, canViewCalendar, isStudioAdmin, type AccessPermission } from '@/lib/userRoles'
 
-async function currentUser() {
+type CurrentUser = {
+  username: string
+  name: string
+  role: string
+  email?: string
+  phoneNumber?: string
+  permissions: AccessPermission[]
+  roleLabel: string
+}
+
+async function currentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get('studioflow_session')?.value
   if (!token) return null
   const db = await getDb()
   const session = await db.collection('sessions').findOne({ token, expiresAt: { $gt: new Date() } })
-  return session ? db.collection('users').findOne({ _id: session.userId }) : null
+  if (!session) return null
+  const user = await db.collection('users').findOne({ _id: session.userId })
+  if (!user) return null
+  const roles = await getRoleDefinitions(db)
+  return {
+    username: String(user.username ?? ''),
+    name: String(user.name ?? ''),
+    role: String(user.role ?? ''),
+    email: typeof user.email === 'string' ? user.email : undefined,
+    phoneNumber: typeof user.phoneNumber === 'string' ? user.phoneNumber : undefined,
+    permissions: roles.find((role) => role.key === String(user.role ?? ''))?.permissions ?? [],
+    roleLabel: appRoleLabel(user.role, roles),
+  }
 }
 
 function bookingSummary(booking: ScheduledBooking & Record<string, unknown>) {
@@ -227,7 +250,7 @@ export async function POST(request: Request) {
     responsibleEmail: details.responsibleEmail,
     phoneNumber: details.phoneNumber,
     requesterRole: String(user.role ?? ''),
-    requesterRoleLabel: appRoleLabel(user.role),
+    requesterRoleLabel: user.roleLabel,
     status: 'Pending',
     requestedBy: user.username,
     requesterName: user.name,

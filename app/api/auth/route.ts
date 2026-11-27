@@ -5,7 +5,8 @@ import nodemailer from 'nodemailer'
 import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
 import { getMailFrom } from '@/lib/mail'
-import { appRoles, appRoleLabel, defaultPermissionsForRole, isSystemAdmin, normalizeAppRole, normalizePermissions } from '@/lib/userRoles'
+import { getEffectivePermissions, getRoleDefinitions, isKnownRole } from '@/lib/roleAccess'
+import { appRoleLabel, isSystemAdmin, normalizeAppRole } from '@/lib/userRoles'
 
 const hash = (value: string, salt: string) => createHash('sha256').update(`${salt}:${value}`).digest('hex')
 const json = (message: string, status = 400) => NextResponse.json({ message }, { status })
@@ -38,8 +39,9 @@ export async function GET(request: Request) {
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const currentUser = session ? await users.findOne({ _id: session.userId }) : null
     if (!currentUser || !isSystemAdmin(currentUser.role)) return json('System Admin access required', 403)
-    const registeredUsers = await users.find({}, { projection: { username: 1, email: 1, name: 1, role: 1, department: 1, phoneNumber: 1, permissions: 1, createdAt: 1 } }).sort({ createdAt: -1 }).toArray()
-    return NextResponse.json({ users: registeredUsers.map((item) => ({ username: item.username, email: item.email ?? '', name: item.name, role: item.role, roleLabel: appRoleLabel(item.role), department: item.department ?? '', phoneNumber: item.phoneNumber ?? '', permissions: normalizePermissions(item.permissions), status: 'Active' })) })
+    const roles = await getRoleDefinitions(db)
+    const registeredUsers = await users.find({}, { projection: { username: 1, email: 1, name: 1, role: 1, department: 1, phoneNumber: 1, createdAt: 1 } }).sort({ createdAt: -1 }).toArray()
+    return NextResponse.json({ users: registeredUsers.map((item) => ({ username: item.username, email: item.email ?? '', name: item.name, role: item.role, roleLabel: appRoleLabel(item.role, roles), department: item.department ?? '', phoneNumber: item.phoneNumber ?? '', status: 'Active' })) })
   } catch (error) {
     console.error('[v0] User list request failed', error)
     return json('Unable to load registered users.', 500)
@@ -60,14 +62,14 @@ export async function PATCH(request: Request) {
     const role = String(body.role ?? '')
     const department = normalizeDepartmentName(body.department)
     const phoneNumber = String(body.phoneNumber ?? '').trim()
-    const permissions = normalizePermissions(body.permissions)
-    if (!username || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !appRoles.some((item) => item.value === role)) {
+    const roleKey = normalizeAppRole(role)
+    if (!username || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !(await isKnownRole(db, roleKey))) {
       return json('Enter a valid name, email, and account role.')
     }
     if (!phoneNumber) return json('A phone number is required.')
-    if (role === 'department_head' && !department) return json('Select the department for this Department Head.')
-    if (role !== 'admin' && username === currentUser.username) return json('You cannot remove your own System Admin access.', 400)
-    const result = await db.collection('users').updateOne({ username }, { $set: { name, email, role, department, phoneNumber, permissions } })
+    if (roleKey === 'department_head' && !department) return json('Select the department for this Department Head.')
+    if (roleKey !== 'admin' && username === currentUser.username) return json('You cannot remove your own System Admin access.', 400)
+    const result = await db.collection('users').updateOne({ username }, { $set: { name, email, role: roleKey, department, phoneNumber } })
     if (!result.matchedCount) return json('User not found.', 404)
     return NextResponse.json({ ok: true })
   } catch (error) {
@@ -111,7 +113,8 @@ export async function POST(request: Request) {
     const token = randomBytes(32).toString('hex')
     await sessions.insertOne({ token, userId: user._id, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7) })
     const normalizedRole = normalizeAppRole(user.role)
-    const response = NextResponse.json({ user: { username: user.username, role: normalizedRole, roleLabel: appRoleLabel(user.role), name: user.name, email: user.email ?? '', department: user.department ?? '', phoneNumber: user.phoneNumber ?? '', permissions: normalizePermissions(user.permissions) } })
+    const [roles, permissions] = await Promise.all([getRoleDefinitions(db), getEffectivePermissions(db, normalizedRole)])
+    const response = NextResponse.json({ user: { username: user.username, role: normalizedRole, roleLabel: appRoleLabel(user.role, roles), name: user.name, email: user.email ?? '', department: user.department ?? '', phoneNumber: user.phoneNumber ?? '', permissions } })
     const secureCookie = new URL(request.url).protocol === 'https:'
     response.cookies.set('studioflow_session', token, { httpOnly: true, sameSite: 'lax', secure: secureCookie, maxAge: 60 * 60 * 24 * 7, path: '/' })
     return response
@@ -130,9 +133,8 @@ export async function POST(request: Request) {
     const username = String(body.username ?? '').trim().toLowerCase()
     const email = String(body.email ?? '').trim().toLowerCase()
     const name = String(body.name ?? username).trim()
-    const requestedRole = appRoles.some((item) => item.value === body.role) ? String(body.role) : 'viewer'
-    const requestedPermissions = normalizePermissions(body.permissions)
-    const permissions = requestedPermissions.length ? requestedPermissions : defaultPermissionsForRole(requestedRole)
+    const requestedRole = normalizeAppRole(body.role)
+    if (!(await isKnownRole(db, requestedRole))) return json('Choose a role from the list.')
     const department = normalizeDepartmentName(body.department)
     const phoneNumber = String(body.phoneNumber ?? '').trim()
     const cookieStore = await cookies()
@@ -154,7 +156,7 @@ export async function POST(request: Request) {
 const suppliedPassword = String(body.password ?? '')
   const temporaryPassword = suppliedPassword.length >= 8 ? suppliedPassword : `Studio-${randomBytes(4).toString('hex')}`
   const salt = randomUUID()
-  await users.insertOne({ username, email, name, role: requestedRole, department, phoneNumber, permissions, salt, passwordHash: hash(temporaryPassword, salt), mustChangePassword: suppliedPassword.length < 8, createdAt: new Date() })
+  await users.insertOne({ username, email, name, role: requestedRole, department, phoneNumber, salt, passwordHash: hash(temporaryPassword, salt), mustChangePassword: suppliedPassword.length < 8, createdAt: new Date() })
     let emailSent = false
     let emailError = ''
     if (smtpConfigured()) {
