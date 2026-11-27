@@ -1,6 +1,6 @@
 export const appRoles = [
-  { value: 'admin', label: 'Admin', permissions: ['overview', 'bookings', 'calendar', 'reports'] },
-  { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'calendar', 'reports'] },
+  { value: 'admin', label: 'Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'] },
+  { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'] },
   { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'] },
   { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'] },
   { value: 'viewer', label: 'Studio User (Viewer)', permissions: ['bookings'] },
@@ -12,6 +12,7 @@ export type AppRole = BuiltInRole | (string & {})
 export const dashboardPermissions = [
   { value: 'overview', label: 'View overview' },
   { value: 'bookings', label: 'View bookings' },
+  { value: 'guests', label: 'View guest list' },
   { value: 'calendar', label: 'View calendar' },
   { value: 'reports', label: 'View reports' },
 ] as const

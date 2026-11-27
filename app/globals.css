@@ -693,15 +693,15 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 
 /* Keep the desktop sidebar fixed and free of its own scrollbar. */
 @media (min-width: 761px) {
-  .sidebar { overflow: hidden; overscroll-behavior: contain; padding-top: 8px; padding-bottom: 6px; }
-  .sidebar .brand { padding-bottom: 4px; }
-  .sidebar-logo { max-height: 46px; }
-  .sidebar .workspace-switcher { padding: 5px 9px; }
-  .sidebar .side-nav { margin-top: 6px; }
-  .sidebar .nav-item { min-height: 32px; padding-block: 5px; }
-  .sidebar .nav-label-spaced { margin-top: 9px; }
+  .sidebar { overflow: hidden; overscroll-behavior: contain; padding-top: 6px; padding-bottom: 5px; }
+  .sidebar .brand { padding-bottom: 2px; }
+  .sidebar-logo { max-height: 44px; }
+  .sidebar .workspace-switcher { padding: 4px 9px; }
+  .sidebar .side-nav { margin-top: 4px; }
+  .sidebar .nav-item { min-height: 28px; padding-block: 3px; }
+  .sidebar .nav-label-spaced { margin-top: 6px; }
   .sidebar .sidebar-bottom { margin-top: auto; }
-  .sidebar .profile { margin-top: 6px; padding-top: 7px; }
+  .sidebar .profile { margin-top: 4px; padding-top: 5px; }
 }
 
 .permission-fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; margin: 0; }
@@ -719,3 +719,6 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 .role-add-form .primary-button { align-self: flex-end; }
 .role-table { min-width: 760px; }
 .role-table .role-badge { white-space: nowrap; }
+.guest-list-heading-actions { display: flex; align-items: center; gap: 10px; }
+.guest-list-heading-actions .ghost-button { min-height: 36px; }
+.guest-table { min-width: 900px; }

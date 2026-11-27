@@ -35,6 +35,15 @@ export async function GET(request: Request) {
     if (new URL(request.url).searchParams.get('resource') === 'bootstrap') {
       return NextResponse.json({ canInitialize: await users.countDocuments() === 0 })
     }
+    if (new URL(request.url).searchParams.get('resource') === 'me') {
+      const token = cookieStore.get('studioflow_session')?.value
+      const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
+      const me = session ? await users.findOne({ _id: session.userId }) : null
+      if (!me) return NextResponse.json({ user: null })
+      const normalizedRole = normalizeAppRole(me.role)
+      const [roles, permissions] = await Promise.all([getRoleDefinitions(db), getEffectivePermissions(db, normalizedRole)])
+      return NextResponse.json({ user: { username: me.username, role: normalizedRole, roleLabel: appRoleLabel(me.role, roles), name: me.name, email: me.email ?? '', department: me.department ?? '', phoneNumber: me.phoneNumber ?? '', permissions } })
+    }
     const token = cookieStore.get('studioflow_session')?.value
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const currentUser = session ? await users.findOne({ _id: session.userId }) : null
