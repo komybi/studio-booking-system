@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { ObjectId } from 'mongodb'
 import { getDb } from '@/lib/db'
+import { getTodayIso } from '@/lib/ethiopicCalendar'
 import { ensureReservationIndex, findNextAvailableTime, getAvailableStudios, getReservationConflicts, normalizeStudioName, reservationSlots, studioCNewsReservations, studioNames, timeInMinutes, type ScheduledBooking } from '@/lib/bookingAvailability'
 import { publishBookingNotification } from '@/lib/bookingNotifications'
 import { appRoleLabel, canCreateBookingRequest, canViewAllBookings, canViewCalendar, isStudioAdmin } from '@/lib/userRoles'
@@ -137,6 +138,10 @@ function parseBookingDetails(body: Record<string, unknown>):
   | { error: string } {
   const priority = body.priority === 'Urgent' ? 'Urgent' : body.priority === 'Standard' ? 'Standard' : ''
   if (!priority) return { error: 'Complete all required booking fields with a valid date, time, priority, and studio' }
+  const guestCountRaw = body.guestCount
+  if (typeof guestCountRaw === 'string' && !/^(0|[1-9][0-9]*)$/.test(guestCountRaw)) {
+    return { error: 'Enter a whole guest count with no decimals or leading zeros' }
+  }
   const booking: BookingDetails = {
     title: String(body.title ?? '').trim(),
     department: String(body.department ?? '').trim(),
@@ -151,7 +156,7 @@ function parseBookingDetails(body: Record<string, unknown>):
     phoneNumber: String(body.phoneNumber ?? '').trim(),
     guest: String(body.guest ?? '').trim(),
     guestKnown: body.guestKnown === true,
-    guestCount: Number(body.guestCount),
+    guestCount: Number(guestCountRaw),
     presenterName: String(body.presenterName ?? '').trim(),
     presenterPhone: String(body.presenterPhone ?? '').trim(),
     broadcastType: String(body.broadcastType ?? '').trim(),
@@ -209,6 +214,9 @@ export async function POST(request: Request) {
     phoneNumber: user.phoneNumber ?? '',
   })
   if ('error' in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 })
+  if (parsed.booking.date < getTodayIso()) {
+    return NextResponse.json({ message: 'Bookings cannot be made for past dates. Choose today or a future date.' }, { status: 400 })
+  }
   const { booking: details, start, end } = parsed
   const priority = details.priority
   const db = await getDb()
@@ -406,6 +414,9 @@ export async function PATCH(request: Request) {
     const bookings = db.collection('bookings')
     const existing = await bookings.findOne({ _id: id, recordType: { $ne: 'maintenance' } })
     if (!existing) return NextResponse.json({ message: 'Booking not found' }, { status: 404 })
+    if (parsed.booking.date !== existing.date && parsed.booking.date < getTodayIso()) {
+      return NextResponse.json({ message: 'Bookings cannot be moved to a past date. Choose today or a future date.' }, { status: 400 })
+    }
     if (!isStudioAdmin(user.role) && (existing.requestedBy !== user.username || existing.status !== 'Pending')) {
       return NextResponse.json({ message: 'You can only adjust your own pending booking requests' }, { status: 403 })
     }

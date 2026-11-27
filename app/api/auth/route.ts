@@ -3,12 +3,27 @@ import { cookies } from 'next/headers'
 import { createHash, randomBytes, randomUUID } from 'crypto'
 import nodemailer from 'nodemailer'
 import { getDb } from '@/lib/db'
+import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
 import { getMailFrom } from '@/lib/mail'
 import { appRoles, appRoleLabel, isSystemAdmin, normalizeAppRole } from '@/lib/userRoles'
 
 const hash = (value: string, salt: string) => createHash('sha256').update(`${salt}:${value}`).digest('hex')
 const json = (message: string, status = 400) => NextResponse.json({ message }, { status })
 const smtpConfigured = () => Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.MAIL_FROM)
+
+async function isKnownDepartment(db: Awaited<ReturnType<typeof getDb>>, value: string) {
+  const department = normalizeDepartmentName(value)
+  const key = departmentKey(department)
+  if (!key) return false
+  if (await db.collection('department_deletions').findOne({ key })) return false
+  if (defaultDepartments.some((item) => departmentKey(item) === key)) return true
+  if (await db.collection('departments').findOne({ key })) return true
+  const [bookings, users] = await Promise.all([
+    db.collection('bookings').find({}, { projection: { department: 1 } }).toArray(),
+    db.collection('users').find({}, { projection: { department: 1 } }).toArray(),
+  ])
+  return [...bookings, ...users].some((item) => departmentKey(normalizeDepartmentName(item.department)) === key)
+}
 
 export async function GET(request: Request) {
   try {
@@ -43,13 +58,13 @@ export async function PATCH(request: Request) {
     const name = String(body.name ?? '').trim()
     const email = String(body.email ?? '').trim().toLowerCase()
     const role = String(body.role ?? '')
-    const department = String(body.department ?? '').trim()
+    const department = normalizeDepartmentName(body.department)
     const phoneNumber = String(body.phoneNumber ?? '').trim()
     if (!username || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !appRoles.some((item) => item.value === role)) {
       return json('Enter a valid name, email, and account role.')
     }
     if (!phoneNumber) return json('A phone number is required.')
-    if (role === 'department_head' && !department) return json('Enter the department for this Department Head.')
+    if (role === 'department_head' && !department) return json('Select the department for this Department Head.')
     if (role !== 'admin' && username === currentUser.username) return json('You cannot remove your own System Admin access.', 400)
     const result = await db.collection('users').updateOne({ username }, { $set: { name, email, role, department, phoneNumber } })
     if (!result.matchedCount) return json('User not found.', 404)
@@ -115,7 +130,7 @@ export async function POST(request: Request) {
     const email = String(body.email ?? '').trim().toLowerCase()
     const name = String(body.name ?? username).trim()
     const requestedRole = appRoles.some((item) => item.value === body.role) ? String(body.role) : 'viewer'
-    const department = String(body.department ?? '').trim()
+    const department = normalizeDepartmentName(body.department)
     const phoneNumber = String(body.phoneNumber ?? '').trim()
     const cookieStore = await cookies()
     const token = cookieStore.get('studioflow_session')?.value
@@ -127,7 +142,10 @@ export async function POST(request: Request) {
     if (username.length < 3) return json('Username must be 3+ characters')
     if (!email.includes('@')) return json('A valid email is required')
     if (!phoneNumber) return json('A phone number is required.')
-    if (requestedRole === 'department_head' && !department) return json('Enter your department.')
+    if (requestedRole === 'department_head') {
+      if (!department) return json('Select the department for this Department Head.')
+      if (!await isKnownDepartment(db, department)) return json('Choose a department from the list.')
+    }
     if (await users.findOne({ username })) return json('Username already exists', 409)
     if (await users.findOne({ email })) return json('Email already exists', 409)
 const suppliedPassword = String(body.password ?? '')

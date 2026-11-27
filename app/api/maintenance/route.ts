@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { ObjectId } from 'mongodb'
 import { getDb } from '@/lib/db'
+import { getTodayIso } from '@/lib/ethiopicCalendar'
 import { ensureReservationIndex, getReservationConflicts, reservationSlots, studioCNewsReservations, studioNames, timeInMinutes, type ScheduledBooking } from '@/lib/bookingAvailability'
 import { canViewCalendar, isStudioAdmin } from '@/lib/userRoles'
 
@@ -48,6 +49,9 @@ export async function POST(request: Request) {
   if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== maintenance.date
     || start === null || end === null || end <= start || !studioNames.includes(maintenance.studio)) {
     return NextResponse.json({ message: 'Enter a valid studio, date, and end time after the start time' }, { status: 400 })
+  }
+  if (maintenance.date < getTodayIso()) {
+    return NextResponse.json({ message: 'Maintenance cannot be scheduled for a past date. Choose today or a future date.' }, { status: 400 })
   }
 
   const db = await getDb()
