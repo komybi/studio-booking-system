@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer'
 import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
 import { getMailFrom } from '@/lib/mail'
-import { appRoles, appRoleLabel, isSystemAdmin, normalizeAppRole } from '@/lib/userRoles'
+import { appRoles, appRoleLabel, defaultPermissionsForRole, isSystemAdmin, normalizeAppRole, normalizePermissions } from '@/lib/userRoles'
 
 const hash = (value: string, salt: string) => createHash('sha256').update(`${salt}:${value}`).digest('hex')
 const json = (message: string, status = 400) => NextResponse.json({ message }, { status })
@@ -38,8 +38,8 @@ export async function GET(request: Request) {
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const currentUser = session ? await users.findOne({ _id: session.userId }) : null
     if (!currentUser || !isSystemAdmin(currentUser.role)) return json('System Admin access required', 403)
-    const registeredUsers = await users.find({}, { projection: { username: 1, email: 1, name: 1, role: 1, department: 1, phoneNumber: 1, createdAt: 1 } }).sort({ createdAt: -1 }).toArray()
-    return NextResponse.json({ users: registeredUsers.map((item) => ({ username: item.username, email: item.email ?? '', name: item.name, role: item.role, roleLabel: appRoleLabel(item.role), department: item.department ?? '', phoneNumber: item.phoneNumber ?? '', status: 'Active' })) })
+    const registeredUsers = await users.find({}, { projection: { username: 1, email: 1, name: 1, role: 1, department: 1, phoneNumber: 1, permissions: 1, createdAt: 1 } }).sort({ createdAt: -1 }).toArray()
+    return NextResponse.json({ users: registeredUsers.map((item) => ({ username: item.username, email: item.email ?? '', name: item.name, role: item.role, roleLabel: appRoleLabel(item.role), department: item.department ?? '', phoneNumber: item.phoneNumber ?? '', permissions: normalizePermissions(item.permissions), status: 'Active' })) })
   } catch (error) {
     console.error('[v0] User list request failed', error)
     return json('Unable to load registered users.', 500)
@@ -60,13 +60,14 @@ export async function PATCH(request: Request) {
     const role = String(body.role ?? '')
     const department = normalizeDepartmentName(body.department)
     const phoneNumber = String(body.phoneNumber ?? '').trim()
+    const permissions = normalizePermissions(body.permissions)
     if (!username || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !appRoles.some((item) => item.value === role)) {
       return json('Enter a valid name, email, and account role.')
     }
     if (!phoneNumber) return json('A phone number is required.')
     if (role === 'department_head' && !department) return json('Select the department for this Department Head.')
     if (role !== 'admin' && username === currentUser.username) return json('You cannot remove your own System Admin access.', 400)
-    const result = await db.collection('users').updateOne({ username }, { $set: { name, email, role, department, phoneNumber } })
+    const result = await db.collection('users').updateOne({ username }, { $set: { name, email, role, department, phoneNumber, permissions } })
     if (!result.matchedCount) return json('User not found.', 404)
     return NextResponse.json({ ok: true })
   } catch (error) {
@@ -110,7 +111,7 @@ export async function POST(request: Request) {
     const token = randomBytes(32).toString('hex')
     await sessions.insertOne({ token, userId: user._id, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7) })
     const normalizedRole = normalizeAppRole(user.role)
-    const response = NextResponse.json({ user: { username: user.username, role: normalizedRole, roleLabel: appRoleLabel(user.role), name: user.name, email: user.email ?? '', department: user.department ?? '', phoneNumber: user.phoneNumber ?? '' } })
+    const response = NextResponse.json({ user: { username: user.username, role: normalizedRole, roleLabel: appRoleLabel(user.role), name: user.name, email: user.email ?? '', department: user.department ?? '', phoneNumber: user.phoneNumber ?? '', permissions: normalizePermissions(user.permissions) } })
     const secureCookie = new URL(request.url).protocol === 'https:'
     response.cookies.set('studioflow_session', token, { httpOnly: true, sameSite: 'lax', secure: secureCookie, maxAge: 60 * 60 * 24 * 7, path: '/' })
     return response
@@ -130,6 +131,8 @@ export async function POST(request: Request) {
     const email = String(body.email ?? '').trim().toLowerCase()
     const name = String(body.name ?? username).trim()
     const requestedRole = appRoles.some((item) => item.value === body.role) ? String(body.role) : 'viewer'
+    const requestedPermissions = normalizePermissions(body.permissions)
+    const permissions = requestedPermissions.length ? requestedPermissions : defaultPermissionsForRole(requestedRole)
     const department = normalizeDepartmentName(body.department)
     const phoneNumber = String(body.phoneNumber ?? '').trim()
     const cookieStore = await cookies()
@@ -151,7 +154,7 @@ export async function POST(request: Request) {
 const suppliedPassword = String(body.password ?? '')
   const temporaryPassword = suppliedPassword.length >= 8 ? suppliedPassword : `Studio-${randomBytes(4).toString('hex')}`
   const salt = randomUUID()
-  await users.insertOne({ username, email, name, role: requestedRole, department, phoneNumber, salt, passwordHash: hash(temporaryPassword, salt), mustChangePassword: suppliedPassword.length < 8, createdAt: new Date() })
+  await users.insertOne({ username, email, name, role: requestedRole, department, phoneNumber, permissions, salt, passwordHash: hash(temporaryPassword, salt), mustChangePassword: suppliedPassword.length < 8, createdAt: new Date() })
     let emailSent = false
     let emailError = ''
     if (smtpConfigured()) {
@@ -171,6 +174,45 @@ const suppliedPassword = String(body.password ?? '')
       }
     }
     return NextResponse.json({ ok: true, emailSent, ...(emailError ? { emailError } : {}), ...(!emailSent && suppliedPassword.length < 8 ? { temporaryPassword } : {}) })
+  }
+
+  if (action === 'admin-reset-password') {
+    const cookieStore = await cookies()
+    const token = cookieStore.get('studioflow_session')?.value
+    const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
+    const admin = session ? await users.findOne({ _id: session.userId }) : null
+    if (!admin || !isSystemAdmin(admin.role)) return json('System Admin access required', 403)
+    const username = String(body.username ?? '').trim().toLowerCase()
+    if (!username) return json('A username is required.')
+    if (username === admin.username) return json('Use the profile password option to change your own password.', 400)
+    const target = await users.findOne({ username })
+    if (!target) return json('User not found.', 404)
+    const suppliedPassword = String(body.password ?? '')
+    if (suppliedPassword && suppliedPassword.length < 8) return json('Temporary password must be 8+ characters')
+    const temporaryPassword = suppliedPassword || `Studio-${randomBytes(6).toString('hex')}`
+    const salt = randomUUID()
+    await users.updateOne({ _id: target._id }, { $set: { salt, passwordHash: hash(temporaryPassword, salt), mustChangePassword: true } })
+    const targetSessions = await sessions.find({ userId: target._id }, { projection: { token: 1 } }).toArray()
+    await Promise.all(targetSessions.map((item) => sessions.deleteOne({ token: item.token })))
+    let emailSent = false
+    let emailError = ''
+    if (smtpConfigured() && typeof target.email === 'string') {
+      const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: Number(process.env.SMTP_PORT) === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } })
+      try {
+        await transporter.sendMail({
+          from: getMailFrom(),
+          to: target.email,
+          subject: 'Your Studio Booking System password was reset',
+          text: `Hello ${target.name},\n\nAn administrator reset your Studio Booking System password.\n\nUsername: ${username}\nTemporary password: ${temporaryPassword}\n\nPlease sign in and change your password.`,
+          html: `<p>Hello ${target.name},</p><p>An administrator reset your Studio Booking System password.</p><p><strong>Username:</strong> ${username}<br><strong>Temporary password:</strong> ${temporaryPassword}</p><p>Please sign in and change your password.</p>`,
+        })
+        emailSent = true
+      } catch (error) {
+        console.error('[v0] Password reset email failed', error)
+        emailError = error instanceof Error ? error.message : 'SMTP delivery failed'
+      }
+    }
+    return NextResponse.json({ ok: true, emailSent, ...(emailError ? { emailError } : {}), ...(!emailSent ? { temporaryPassword } : {}) })
   }
 
   if (action === 'change-password') {

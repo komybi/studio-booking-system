@@ -188,9 +188,9 @@ export async function GET() {
   if (!user) return NextResponse.json({ message: 'Login required' }, { status: 401 })
   const db = await getDb()
   await ensureReservationIndex(db)
-  const filter = canViewAllBookings(user.role) ? {} : { requestedBy: user.username }
+  const filter = canViewAllBookings(user.role, user.permissions) ? {} : { requestedBy: user.username }
   const records = await db.collection('bookings').find({ ...filter, recordType: { $ne: 'maintenance' } }).sort({ createdAt: -1 }).limit(300).toArray()
-  const maintenance = canViewCalendar(user.role)
+  const maintenance = canViewCalendar(user.role, user.permissions)
     ? await db.collection('bookings').find({ recordType: 'maintenance' }).sort({ date: 1 }).limit(300).toArray()
     : []
   const serialize = (records: Record<string, any>[]) => records.map(({ _id, ...record }) => ({

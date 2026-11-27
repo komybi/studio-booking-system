@@ -690,13 +690,23 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 
 /* Keep the desktop sidebar fixed and free of its own scrollbar. */
 @media (min-width: 761px) {
-  .sidebar { overflow: hidden; overscroll-behavior: contain; padding-top: 12px; padding-bottom: 8px; }
-  .sidebar .brand { padding-bottom: 8px; }
-  .sidebar-logo { max-height: 62px; }
-  .sidebar .workspace-switcher { padding: 8px 9px; }
-  .sidebar .side-nav { margin-top: 10px; }
-  .sidebar .nav-item { min-height: 40px; padding-block: 9px; }
-  .sidebar .nav-label-spaced { margin-top: 14px; }
+  .sidebar { overflow: hidden; overscroll-behavior: contain; padding-top: 8px; padding-bottom: 6px; }
+  .sidebar .brand { padding-bottom: 4px; }
+  .sidebar-logo { max-height: 46px; }
+  .sidebar .workspace-switcher { padding: 5px 9px; }
+  .sidebar .side-nav { margin-top: 6px; }
+  .sidebar .nav-item { min-height: 32px; padding-block: 5px; }
+  .sidebar .nav-label-spaced { margin-top: 9px; }
   .sidebar .sidebar-bottom { margin-top: auto; }
-  .sidebar .profile { margin-top: 9px; padding-top: 9px; }
+  .sidebar .profile { margin-top: 6px; padding-top: 7px; }
 }
+
+.permission-fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; margin: 0; }
+.permission-fieldset legend { padding: 0 6px; color: #12314a; font-size: 12px; font-weight: 800; }
+.permission-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.booking-form .permission-option { display: flex; align-items: center; gap: 8px; margin: 0; color: #24364c; font-size: 12px; cursor: pointer; }
+.permission-option input { width: 15px; height: 15px; margin: 0; accent-color: var(--ena-cyan); }
+.access-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.access-chip { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: #e6f8fc; color: #07546a; font-size: 11px; font-weight: 700; }
+.table-icon-button.warning:hover { color: #9a5b00 !important; background: #fff7e6; border-color: #e6a700; }
+.guest-table { min-width: 900px; }
