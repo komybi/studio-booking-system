@@ -20,7 +20,8 @@ export const functionalityPermissions = [
 ] as const
 
 export const appRoles = [
-  { value: 'admin', label: 'Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
+  { value: 'admin', label: 'Super Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
+  { value: 'operations_admin', label: 'Operations Admin', permissions: [], functionalities: [], bookingColumns: [] },
   { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
   { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
   { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'], functionalities: [], bookingColumns: [...allBookingColumns] },
@@ -62,7 +63,8 @@ export function roleKey(value: unknown): string {
 export function normalizeAppRole(role: unknown): AppRole {
   const normalized = roleKey(role)
   if (!normalized) return 'viewer'
-  if (normalized === 'admin') return 'admin'
+  if (normalized === 'admin' || normalized === 'super_admin' || normalized === 'superadmin') return 'admin'
+  if (normalized === 'operations_admin' || normalized === 'operationsadmin' || normalized === 'operation_admin') return 'operations_admin'
   if (normalized === 'studio_admin' || normalized === 'studios_admin') return 'studio_admin'
   if (normalized === 'department_head' || normalized === 'department_team_leaders_and_supervisors') return 'department_head'
   if (normalized === 'principal' || normalized === 'principals') return 'principal'
@@ -121,8 +123,21 @@ export function defaultBookingColumnsForRole(role: unknown): BookingColumn[] {
   return builtIn ? [...builtIn.bookingColumns] as BookingColumn[] : [...allBookingColumns]
 }
 
-export function isSystemAdmin(role: unknown): boolean {
+export function isSuperAdmin(role: unknown): boolean {
   return normalizeAppRole(role) === 'admin'
+}
+
+export function isOperationsAdmin(role: unknown): boolean {
+  return normalizeAppRole(role) === 'operations_admin'
+}
+
+export function isManagementAdmin(role: unknown): boolean {
+  return isSuperAdmin(role) || isOperationsAdmin(role)
+}
+
+/** Kept for existing callers: the original Admin role is now the Super Admin role. */
+export function isSystemAdmin(role: unknown): boolean {
+  return isSuperAdmin(role)
 }
 
 export function isStudioAdmin(role: unknown): boolean {
@@ -130,12 +145,14 @@ export function isStudioAdmin(role: unknown): boolean {
 }
 
 export function canCreateBookingRequest(role: unknown, functionalities?: unknown): boolean {
+  if (isOperationsAdmin(role)) return false
   if (functionalities !== undefined) return normalizeFunctionalities(functionalities).includes('create_bookings')
   const normalized = normalizeAppRole(role)
   return normalized === 'admin' || normalized === 'studio_admin' || normalized === 'department_head'
 }
 
 export function canViewAllBookings(role: unknown, permissions?: unknown): boolean {
+  if (isOperationsAdmin(role)) return false
   if (isSystemAdmin(role)) return true
   return normalizePermissions(permissions).includes('bookings')
 }
@@ -145,6 +162,7 @@ export function canViewCalendar(role: unknown, permissions?: unknown): boolean {
 }
 
 export function canAccessSection(role: unknown, permissions: unknown, section: AccessPermission): boolean {
+  if (isOperationsAdmin(role)) return false
   if (isSystemAdmin(role) || isStudioAdmin(role)) return true
   return normalizePermissions(permissions).includes(section)
 }

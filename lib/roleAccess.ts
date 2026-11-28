@@ -5,6 +5,9 @@ import {
   appRoles,
   defaultBookingColumnsForRole,
   defaultFunctionalitiesForRole,
+  defaultPermissionsForRole,
+  isOperationsAdmin,
+  isSuperAdmin,
   normalizeAppRole,
   normalizeBookingColumns,
   normalizeFunctionalities,
@@ -45,6 +48,9 @@ export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
     }
   })
   return [...defaults, ...customs].map((role) => {
+    // Super Admin always has full workspace access; Operations Admin is management-only.
+    if (isSuperAdmin(role.key)) return { ...role, permissions: defaultPermissionsForRole(role.key), functionalities: defaultFunctionalitiesForRole(role.key), bookingColumns: defaultBookingColumnsForRole(role.key) }
+    if (isOperationsAdmin(role.key)) return { ...role, permissions: [], functionalities: [], bookingColumns: [] }
     const override = overrideMap.get(role.key)
     if (!override) return role
     return {

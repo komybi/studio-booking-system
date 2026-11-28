@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
-import { isSystemAdmin } from '@/lib/userRoles'
+import { isManagementAdmin } from '@/lib/userRoles'
 
 async function getCurrentUser() {
   const token = (await cookies()).get('studioflow_session')?.value
@@ -49,8 +49,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser()
-    if (!user || !isSystemAdmin(user.role)) {
-      return NextResponse.json({ message: 'System Admin access required' }, { status: user ? 403 : 401 })
+    if (!user || !isManagementAdmin(user.role)) {
+      return NextResponse.json({ message: 'Super Admin or Operations Admin access required' }, { status: user ? 403 : 401 })
     }
 
     const body = await request.json().catch(() => null)
@@ -87,8 +87,8 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const user = await getCurrentUser()
-    if (!user || !isSystemAdmin(user.role)) {
-      return NextResponse.json({ message: 'System Admin access required' }, { status: user ? 403 : 401 })
+    if (!user || !isManagementAdmin(user.role)) {
+      return NextResponse.json({ message: 'Super Admin or Operations Admin access required' }, { status: user ? 403 : 401 })
     }
 
     const body = await request.json().catch(() => null)
