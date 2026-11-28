@@ -129,6 +129,17 @@ class LocalCollection {
     this.documents.splice(index, 1)
     return { deletedCount: 1 }
   }
+
+  async deleteMany(filter: Document = {}) {
+    let deletedCount = 0
+    for (let index = this.documents.length - 1; index >= 0; index -= 1) {
+      if (this.matches(this.documents[index], filter)) {
+        this.documents.splice(index, 1)
+        deletedCount += 1
+      }
+    }
+    return { deletedCount }
+  }
 }
 
 class LocalDb {

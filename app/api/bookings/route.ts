@@ -5,8 +5,8 @@ import { getDb } from '@/lib/db'
 import { getTodayIso } from '@/lib/ethiopicCalendar'
 import { ensureReservationIndex, findNextAvailableTime, getAvailableStudios, getReservationConflicts, normalizeStudioName, reservationSlots, studioCNewsReservations, studioNames, timeInMinutes, type ScheduledBooking } from '@/lib/bookingAvailability'
 import { publishBookingNotification } from '@/lib/bookingNotifications'
-import { getRoleDefinitions } from '@/lib/roleAccess'
-import { appRoleLabel, canCreateBookingRequest, canViewAllBookings, canViewCalendar, isStudioAdmin, type AccessPermission } from '@/lib/userRoles'
+import { rolePayload } from '@/lib/authSession'
+import { canCreateBookingRequest, canViewAllBookings, canViewCalendar, isStudioAdmin, type AccessPermission, type FunctionalityPermission } from '@/lib/userRoles'
 
 type CurrentUser = {
   username: string
@@ -15,6 +15,7 @@ type CurrentUser = {
   email?: string
   phoneNumber?: string
   permissions: AccessPermission[]
+  functionalities: FunctionalityPermission[]
   roleLabel: string
 }
 
@@ -26,15 +27,13 @@ async function currentUser(): Promise<CurrentUser | null> {
   if (!session) return null
   const user = await db.collection('users').findOne({ _id: session.userId })
   if (!user) return null
-  const roles = await getRoleDefinitions(db)
+  const payload = await rolePayload(db, user.role)
   return {
     username: String(user.username ?? ''),
     name: String(user.name ?? ''),
-    role: String(user.role ?? ''),
     email: typeof user.email === 'string' ? user.email : undefined,
     phoneNumber: typeof user.phoneNumber === 'string' ? user.phoneNumber : undefined,
-    permissions: roles.find((role) => role.key === String(user.role ?? ''))?.permissions ?? [],
-    roleLabel: appRoleLabel(user.role, roles),
+    ...payload,
   }
 }
 
@@ -227,7 +226,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await currentUser()
   if (!user) return NextResponse.json({ message: 'Login required' }, { status: 401 })
-  if (!canCreateBookingRequest(user.role)) return NextResponse.json({ message: 'Only Studio Admins and Department Heads can create booking requests' }, { status: 403 })
+  if (!canCreateBookingRequest(user.role, user.functionalities)) return NextResponse.json({ message: 'Your role does not allow new booking requests' }, { status: 403 })
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ message: 'Invalid booking request' }, { status: 400 })
   const parsed = parseBookingDetails({

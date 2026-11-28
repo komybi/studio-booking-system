@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getDb } from '@/lib/db'
 import { getRoleDefinitions } from '@/lib/roleAccess'
-import { appRoles, isSystemAdmin, normalizeAppRole, normalizePermissions, roleKey } from '@/lib/userRoles'
+import { allBookingColumns, appRoles, isSystemAdmin, normalizeAppRole, normalizeBookingColumns, normalizeFunctionalities, normalizePermissions, roleKey } from '@/lib/userRoles'
 
 const json = (message: string, status = 400) => NextResponse.json({ message }, { status })
 
@@ -37,11 +37,13 @@ export async function POST(request: Request) {
     const name = String(body.name ?? '').trim()
     const key = roleKey(name)
     const permissions = normalizePermissions(body.permissions)
+    const functionalities = normalizeFunctionalities(body.functionalities)
+    const bookingColumns = body.bookingColumns === undefined ? [...allBookingColumns] : normalizeBookingColumns(body.bookingColumns)
     if (key.length < 2 || key.length > 40) return json('Enter a role name with 2–40 characters.')
     if (appRoles.some((role) => role.value === key)) return json('That role already exists.')
     if (normalizeAppRole(key) !== key) return json('That role name is reserved.')
     if (await db.collection('roles').findOne({ key })) return json('That role already exists.')
-    await db.collection('roles').insertOne({ key, name, permissions, createdAt: new Date() })
+    await db.collection('roles').insertOne({ key, name, permissions, functionalities, bookingColumns, createdAt: new Date() })
     const roles = await getRoleDefinitions(db)
     return NextResponse.json({ ok: true, role: roles.find((role) => role.key === key) })
   } catch (error) {
@@ -58,11 +60,13 @@ export async function PATCH(request: Request) {
     const body = await request.json().catch(() => ({}))
     const key = roleKey(body.key)
     const permissions = normalizePermissions(body.permissions)
+    const functionalities = normalizeFunctionalities(body.functionalities)
+    const bookingColumns = body.bookingColumns === undefined ? [...allBookingColumns] : normalizeBookingColumns(body.bookingColumns)
     if (!key) return json('A role is required.')
     const roles = await getRoleDefinitions(db)
     const role = roles.find((item) => item.key === key)
     if (!role) return json('Role not found.', 404)
-    await db.collection('role_settings').updateOne({ key }, { $set: { key, permissions } }, { upsert: true })
+    await db.collection('role_settings').updateOne({ key }, { $set: { key, permissions, functionalities, bookingColumns } }, { upsert: true })
     const updated = (await getRoleDefinitions(db)).find((item) => item.key === key)
     return NextResponse.json({ ok: true, role: updated })
   } catch (error) {

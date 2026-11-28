@@ -1,36 +1,77 @@
 import { getDb } from '@/lib/db'
-import { appRoleLabel, appRoles, normalizeAppRole, normalizePermissions, roleKey, type AccessPermission, type RoleDefinition } from '@/lib/userRoles'
+import {
+  allBookingColumns,
+  appRoleLabel,
+  appRoles,
+  defaultBookingColumnsForRole,
+  defaultFunctionalitiesForRole,
+  normalizeAppRole,
+  normalizeBookingColumns,
+  normalizeFunctionalities,
+  normalizePermissions,
+  roleKey,
+  type AccessPermission,
+  type BookingColumn,
+  type FunctionalityPermission,
+  type RoleDefinition,
+} from '@/lib/userRoles'
 
-type Db = Awaited<ReturnType<typeof getDb>>
+export type Db = Awaited<ReturnType<typeof getDb>>
 
 export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
   const defaults: RoleDefinition[] = appRoles.map((role) => ({
     key: role.value,
     name: role.label,
     permissions: [...role.permissions] as AccessPermission[],
+    functionalities: [...role.functionalities] as FunctionalityPermission[],
+    bookingColumns: [...role.bookingColumns] as BookingColumn[],
     builtIn: true,
   }))
   const [customRoles, overrides] = await Promise.all([
     db.collection('roles').find({}).sort({ name: 1 }).toArray(),
     db.collection('role_settings').find({}).toArray(),
   ])
-  const overrideMap = new Map(overrides.map((item) => [roleKey(item.key), normalizePermissions(item.permissions)]))
-  const customs: RoleDefinition[] = customRoles.map((role) => ({
-    key: roleKey(role.key),
-    name: String(role.name ?? ''),
-    permissions: overrideMap.get(roleKey(role.key)) ?? normalizePermissions(role.permissions),
-    builtIn: false,
-  }))
-  return [...defaults, ...customs].map((role) => ({
-    ...role,
-    permissions: overrideMap.get(role.key) ?? role.permissions,
-  }))
+  const overrideMap = new Map(overrides.map((item) => [roleKey(item.key), item]))
+  const customs: RoleDefinition[] = customRoles.map((role) => {
+    const key = roleKey(role.key)
+    const override = overrideMap.get(key)
+    return {
+      key,
+      name: String(role.name ?? ''),
+      permissions: override?.permissions !== undefined ? normalizePermissions(override.permissions) : normalizePermissions(role.permissions),
+      functionalities: override?.functionalities !== undefined ? normalizeFunctionalities(override.functionalities) : normalizeFunctionalities(role.functionalities),
+      bookingColumns: override?.bookingColumns !== undefined ? normalizeBookingColumns(override.bookingColumns) : normalizeBookingColumns(role.bookingColumns),
+      builtIn: false,
+    }
+  })
+  return [...defaults, ...customs].map((role) => {
+    const override = overrideMap.get(role.key)
+    if (!override) return role
+    return {
+      ...role,
+      permissions: override.permissions !== undefined ? normalizePermissions(override.permissions) : role.permissions,
+      functionalities: override.functionalities !== undefined ? normalizeFunctionalities(override.functionalities) : role.functionalities,
+      bookingColumns: override.bookingColumns !== undefined ? normalizeBookingColumns(override.bookingColumns) : role.bookingColumns,
+    }
+  })
 }
 
 export async function getEffectivePermissions(db: Db, role: unknown): Promise<AccessPermission[]> {
   const key = normalizeAppRole(role)
   const roles = await getRoleDefinitions(db)
   return roles.find((item) => item.key === key)?.permissions ?? []
+}
+
+export async function getEffectiveFunctionalities(db: Db, role: unknown): Promise<FunctionalityPermission[]> {
+  const key = normalizeAppRole(role)
+  const roles = await getRoleDefinitions(db)
+  return roles.find((item) => item.key === key)?.functionalities ?? defaultFunctionalitiesForRole(key)
+}
+
+export async function getEffectiveBookingColumns(db: Db, role: unknown): Promise<BookingColumn[]> {
+  const key = normalizeAppRole(role)
+  const roles = await getRoleDefinitions(db)
+  return roles.find((item) => item.key === key)?.bookingColumns ?? (key === 'viewer' ? [...allBookingColumns] : defaultBookingColumnsForRole(key))
 }
 
 export async function isKnownRole(db: Db, role: unknown): Promise<boolean> {

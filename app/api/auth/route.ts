@@ -5,7 +5,9 @@ import nodemailer from 'nodemailer'
 import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
 import { getMailFrom } from '@/lib/mail'
-import { getEffectivePermissions, getRoleDefinitions, isKnownRole } from '@/lib/roleAccess'
+import { createSession, rolePayload, setSessionCookie } from '@/lib/authSession'
+import { getRoleDefinitions, isKnownRole } from '@/lib/roleAccess'
+import { verifyTurnstile } from '@/lib/turnstile'
 import { appRoleLabel, isSystemAdmin, normalizeAppRole } from '@/lib/userRoles'
 
 const hash = (value: string, salt: string) => createHash('sha256').update(`${salt}:${value}`).digest('hex')
@@ -40,9 +42,8 @@ export async function GET(request: Request) {
       const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
       const me = session ? await users.findOne({ _id: session.userId }) : null
       if (!me) return NextResponse.json({ user: null })
-      const normalizedRole = normalizeAppRole(me.role)
-      const [roles, permissions] = await Promise.all([getRoleDefinitions(db), getEffectivePermissions(db, normalizedRole)])
-      return NextResponse.json({ user: { username: me.username, role: normalizedRole, roleLabel: appRoleLabel(me.role, roles), name: me.name, email: me.email ?? '', department: me.department ?? '', phoneNumber: me.phoneNumber ?? '', permissions } })
+      const payload = await rolePayload(db, me.role)
+      return NextResponse.json({ user: { username: me.username, name: me.name, email: me.email ?? '', department: me.department ?? '', phoneNumber: me.phoneNumber ?? '', ...payload } })
     }
     const token = cookieStore.get('studioflow_session')?.value
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
@@ -115,17 +116,16 @@ export async function POST(request: Request) {
   const sessions = db.collection('sessions')
 
   if (action === 'login') {
+    const captcha = await verifyTurnstile(body.captchaToken, request)
+    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', 403)
     const identifier = String(body.username ?? '').trim().toLowerCase()
     const password = String(body.password ?? '')
     const user = await users.findOne({ $or: [{ username: identifier }, { email: identifier }] })
     if (!user || user.passwordHash !== hash(password, user.salt)) return json('Invalid username/email or password', 401)
-    const token = randomBytes(32).toString('hex')
-    await sessions.insertOne({ token, userId: user._id, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7) })
-    const normalizedRole = normalizeAppRole(user.role)
-    const [roles, permissions] = await Promise.all([getRoleDefinitions(db), getEffectivePermissions(db, normalizedRole)])
-    const response = NextResponse.json({ user: { username: user.username, role: normalizedRole, roleLabel: appRoleLabel(user.role, roles), name: user.name, email: user.email ?? '', department: user.department ?? '', phoneNumber: user.phoneNumber ?? '', permissions } })
-    const secureCookie = new URL(request.url).protocol === 'https:'
-    response.cookies.set('studioflow_session', token, { httpOnly: true, sameSite: 'lax', secure: secureCookie, maxAge: 60 * 60 * 24 * 7, path: '/' })
+    const token = await createSession(db, user._id)
+    const payload = await rolePayload(db, user.role)
+    const response = NextResponse.json({ user: { username: user.username, name: user.name, email: user.email ?? '', department: user.department ?? '', phoneNumber: user.phoneNumber ?? '', ...payload } })
+    setSessionCookie(response, token, request)
     return response
   }
 
