@@ -726,8 +726,10 @@ export default function Page() {
           {message && <div className="form-message" role="status">{message}</div>}
           <button className="primary-button" type="submit">{t("Login")}</button>
         </form>
-        <div className="auth-divider"><span>{t("or")}</span></div>
-        <button type="button" className="google-button" disabled={!authConfig.googleEnabled} title={authConfig.googleEnabled ? t('Sign in with Google') : t('Google sign-in is not configured.')} onClick={() => { window.location.href = '/api/auth/google' }}><span className="google-mark">G</span>{t('Sign in with Google')}</button>
+        {authConfig.googleEnabled && <>
+          <div className="auth-divider"><span>{t("or")}</span></div>
+          <button type="button" className="google-button" onClick={() => { window.location.href = '/api/auth/google' }}><span className="google-mark">G</span>{t('Sign in with Google')}</button>
+        </>}
         <p className="switch-copy">{t("Need access? Contact your system administrator.")}</p>
         <a className="auth-link" href="/register">{t("First-time setup")}</a>
         <p className="auth-footer">© 2026 ENA. All rights reserved.</p>
