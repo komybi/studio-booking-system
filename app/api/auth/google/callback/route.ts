@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { getAppUrl } from '@/lib/appUrl'
 import { createSession, setSessionCookie } from '@/lib/authSession'
 import { getDb } from '@/lib/db'
 import { fetchGoogleProfile, googleConfigured } from '@/lib/googleAuth'
 
-function errorRedirect(request: NextRequest, message: string) {
-  const url = new URL('/', request.url)
+function errorRedirect(_request: NextRequest, message: string) {
+  const url = getAppUrl('/')
   url.searchParams.set('authError', message)
   const response = NextResponse.redirect(url)
   response.cookies.delete('studioflow_google_state')
@@ -22,14 +23,14 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const profile = await fetchGoogleProfile(code, new URL('/api/auth/google/callback', request.url).toString())
+    const profile = await fetchGoogleProfile(code, getAppUrl('/api/auth/google/callback', request.url).toString())
     if (!profile.emailVerified) return errorRedirect(request, 'Verify your Google email address before signing in.')
     const db = await getDb()
     const user = await db.collection('users').findOne({ email: profile.email })
     if (!user) return errorRedirect(request, 'No studio account matches this Google email. Contact your administrator.')
 
     const token = await createSession(db, user._id)
-    const response = NextResponse.redirect(new URL('/', request.url))
+    const response = NextResponse.redirect(getAppUrl('/', request.url))
     setSessionCookie(response, token, request)
     response.cookies.delete('studioflow_google_state')
     return response

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { ObjectId } from 'mongodb'
+import { getAppUrl } from '@/lib/appUrl'
 import { getDb } from '@/lib/db'
 import { getTodayIso } from '@/lib/ethiopicCalendar'
 import { ensureReservationIndex, findNextAvailableTime, getAvailableStudios, getReservationConflicts, normalizeStudioName, reservationSlots, studioCNewsReservations, studioNames, timeInMinutes, type ScheduledBooking } from '@/lib/bookingAvailability'
@@ -49,7 +50,7 @@ function bookingSummary(booking: ScheduledBooking & Record<string, unknown>) {
   }
 }
 
-async function notifyAdmins(db: Awaited<ReturnType<typeof getDb>>, booking: Record<string, any>, bookingId: string, url: URL) {
+async function notifyAdmins(db: Awaited<ReturnType<typeof getDb>>, booking: Record<string, any>, bookingId: string) {
   const users = await db.collection('users').find({}, { projection: { username: 1, name: 1, email: 1, role: 1 } }).toArray()
   const admins = users.filter((candidate) =>
     isStudioAdmin(candidate.role) && typeof candidate.username === 'string',
@@ -68,7 +69,7 @@ async function notifyAdmins(db: Awaited<ReturnType<typeof getDb>>, booking: Reco
     const recipientUsername = `responsible:${booking.responsibleEmail.toLowerCase()}`
     recipients.set(recipientUsername, { username: recipientUsername, email: booking.responsibleEmail })
   }
-  const href = new URL('/', url)
+  const href = getAppUrl('/')
   href.searchParams.set('booking', bookingId)
   const time = `${booking.startTime}–${booking.endTime}`
   const reason = booking.priority === 'Urgent' ? `\nUrgency reason: ${booking.urgencyReason}` : ''
@@ -285,7 +286,7 @@ export async function POST(request: Request) {
 
   const bookingId = String(insertedId)
   const emailResults = priority === 'Urgent'
-    ? await notifyAdmins(db, booking, bookingId, new URL(request.url))
+    ? await notifyAdmins(db, booking, bookingId)
     : []
   const resultBooking = { id: bookingId, ...booking }
   return NextResponse.json({

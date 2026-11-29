@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import nodemailer from 'nodemailer'
+import { getAppUrl } from '@/lib/appUrl'
 import { hashResetToken, newToken } from '@/lib/authSession'
 import { getDb } from '@/lib/db'
 import { getMailFrom } from '@/lib/mail'
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
       createdAt: new Date(),
     })
 
-    const resetUrl = new URL('/reset-password', request.url)
+    const resetUrl = getAppUrl('/reset-password', request.url)
     resetUrl.searchParams.set('token', token)
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
