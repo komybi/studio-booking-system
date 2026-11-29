@@ -6,11 +6,9 @@ export function normalizeStudioName(studio: string) {
   return studio === 'Auditorial' ? 'Editorial' : studio
 }
 
-export function studioCNewsReservations(date: string): ScheduledBooking[] {
-  return [
-    { id: `news-${date}-midday`, recordType: 'maintenance', date, studio: 'Studio C', startTime: '11:00', endTime: '12:30', status: 'Maintenance', title: 'Reserved news broadcast' },
-    { id: `news-${date}-evening`, recordType: 'maintenance', date, studio: 'Studio C', startTime: '18:00', endTime: '19:30', status: 'Maintenance', title: 'Reserved news broadcast' },
-  ]
+/** Studio C is fully bookable; there are no fixed news-broadcast holds. */
+export function studioCNewsReservations(_date: string): ScheduledBooking[] {
+  return []
 }
 
 export type ScheduledBooking = {
