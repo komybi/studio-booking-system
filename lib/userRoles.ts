@@ -19,13 +19,22 @@ export const functionalityPermissions = [
   { value: 'create_bookings', label: 'New booking' },
 ] as const
 
+export const managementPermissions = [
+  { value: 'user_management', label: 'User Management' },
+  { value: 'roles', label: 'Roles' },
+  { value: 'departments', label: 'Departments' },
+  { value: 'system_log', label: 'System Log' },
+] as const
+
+const allManagementPermissions = managementPermissions.map((permission) => permission.value)
+
 export const appRoles = [
-  { value: 'admin', label: 'Super Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
-  { value: 'operations_admin', label: 'Admin', permissions: [], functionalities: [], bookingColumns: [] },
-  { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
-  { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
-  { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'], functionalities: [], bookingColumns: [...allBookingColumns] },
-  { value: 'viewer', label: 'Studio User (Viewer)', permissions: ['bookings'], functionalities: [], bookingColumns: [...allBookingColumns] },
+  { value: 'admin', label: 'Super Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns], managementPermissions: [...allManagementPermissions] },
+  { value: 'operations_admin', label: 'Admin', permissions: [], functionalities: [], bookingColumns: [], managementPermissions: [...allManagementPermissions] },
+  { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns], managementPermissions: [] },
+  { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns], managementPermissions: [] },
+  { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'], functionalities: [], bookingColumns: [...allBookingColumns], managementPermissions: [] },
+  { value: 'viewer', label: 'Studio User (Viewer)', permissions: ['bookings'], functionalities: [], bookingColumns: [...allBookingColumns], managementPermissions: [] },
 ] as const
 
 export type BuiltInRole = (typeof appRoles)[number]['value']
@@ -41,6 +50,7 @@ export const dashboardPermissions = [
 
 export type AccessPermission = (typeof dashboardPermissions)[number]['value']
 export type FunctionalityPermission = (typeof functionalityPermissions)[number]['value']
+export type ManagementPermission = (typeof managementPermissions)[number]['value']
 export type BookingColumn = (typeof bookingColumns)[number]['value']
 
 export type RoleDefinition = {
@@ -49,6 +59,7 @@ export type RoleDefinition = {
   permissions: AccessPermission[]
   functionalities: FunctionalityPermission[]
   bookingColumns: BookingColumn[]
+  managementPermissions: ManagementPermission[]
   builtIn: boolean
 }
 
@@ -96,6 +107,13 @@ export function normalizeFunctionalities(value: unknown): FunctionalityPermissio
     .map((permission) => permission.value)
 }
 
+export function normalizeManagementPermissions(value: unknown): ManagementPermission[] {
+  if (!Array.isArray(value)) return []
+  return managementPermissions
+    .filter((permission) => value.includes(permission.value))
+    .map((permission) => permission.value)
+}
+
 export function normalizeBookingColumns(value: unknown, fallback: BookingColumn[] = [...allBookingColumns]): BookingColumn[] {
   if (value === undefined || value === null) return [...fallback]
   if (!Array.isArray(value)) return [...fallback]
@@ -115,6 +133,12 @@ export function defaultFunctionalitiesForRole(role: unknown): FunctionalityPermi
   const normalized = normalizeAppRole(role)
   const builtIn = appRoles.find((item) => item.value === normalized)
   return builtIn ? [...builtIn.functionalities] as FunctionalityPermission[] : []
+}
+
+export function defaultManagementPermissionsForRole(role: unknown): ManagementPermission[] {
+  const normalized = normalizeAppRole(role)
+  const builtIn = appRoles.find((item) => item.value === normalized)
+  return builtIn ? [...builtIn.managementPermissions] as ManagementPermission[] : []
 }
 
 export function defaultBookingColumnsForRole(role: unknown): BookingColumn[] {

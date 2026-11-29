@@ -5,6 +5,7 @@ import {
   appRoles,
   defaultBookingColumnsForRole,
   defaultFunctionalitiesForRole,
+  defaultManagementPermissionsForRole,
   defaultPermissionsForRole,
   isOperationsAdmin,
   isSuperAdmin,
@@ -16,6 +17,7 @@ import {
   type AccessPermission,
   type BookingColumn,
   type FunctionalityPermission,
+  type ManagementPermission,
   type RoleDefinition,
 } from '@/lib/userRoles'
 
@@ -28,6 +30,7 @@ export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
     permissions: [...role.permissions] as AccessPermission[],
     functionalities: [...role.functionalities] as FunctionalityPermission[],
     bookingColumns: [...role.bookingColumns] as BookingColumn[],
+    managementPermissions: [...role.managementPermissions] as ManagementPermission[],
     builtIn: true,
   }))
   const [customRoles, overrides] = await Promise.all([
@@ -44,13 +47,14 @@ export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
       permissions: override?.permissions !== undefined ? normalizePermissions(override.permissions) : normalizePermissions(role.permissions),
       functionalities: override?.functionalities !== undefined ? normalizeFunctionalities(override.functionalities) : normalizeFunctionalities(role.functionalities),
       bookingColumns: override?.bookingColumns !== undefined ? normalizeBookingColumns(override.bookingColumns) : normalizeBookingColumns(role.bookingColumns),
+      managementPermissions: [],
       builtIn: false,
     }
   })
   return [...defaults, ...customs].map((role) => {
     // Super Admin always has full workspace access; Admin is management-only.
-    if (isSuperAdmin(role.key)) return { ...role, permissions: defaultPermissionsForRole(role.key), functionalities: defaultFunctionalitiesForRole(role.key), bookingColumns: defaultBookingColumnsForRole(role.key) }
-    if (isOperationsAdmin(role.key)) return { ...role, permissions: [], functionalities: [], bookingColumns: [] }
+    if (isSuperAdmin(role.key)) return { ...role, permissions: defaultPermissionsForRole(role.key), functionalities: defaultFunctionalitiesForRole(role.key), bookingColumns: defaultBookingColumnsForRole(role.key), managementPermissions: defaultManagementPermissionsForRole(role.key) }
+    if (isOperationsAdmin(role.key)) return { ...role, permissions: [], functionalities: [], bookingColumns: [], managementPermissions: defaultManagementPermissionsForRole(role.key) }
     const override = overrideMap.get(role.key)
     if (!override) return role
     return {

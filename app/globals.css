@@ -736,4 +736,4 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 .role-add-form { flex-wrap: wrap; }
 .role-add-form .permission-fieldset { flex: 1 1 240px; min-width: 220px; }
 .booking-form .permission-grid { grid-template-columns: 1fr; }
-.role-table { min-width: 980px; }
+.role-table { min-width: 1120px; }

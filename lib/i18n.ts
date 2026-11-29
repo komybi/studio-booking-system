@@ -290,6 +290,7 @@ const amharic: Record<string, string> = {
   'e.g. News producer': 'ለምሳሌ፡ የዜና አዘጋጅ',
   'Add role': 'ሚና አክል',
   'Dashboard access': 'የዳሽቦርድ መዳረሻ',
+  'Management access': 'የአስተዳደር መዳረሻ',
   Type: 'አይነት',
   'Built-in': 'አብሮ የተሰራ',
   Custom: 'ብጁ',
