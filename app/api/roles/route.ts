@@ -13,7 +13,7 @@ async function requireAdmin() {
   const session = await db.collection('sessions').findOne({ token, expiresAt: { $gt: new Date() } })
   if (!session) return { error: json('Login required', 401) }
   const user = await db.collection('users').findOne({ _id: session.userId })
-  if (!user || !isManagementAdmin(user.role)) return { error: json('Super Admin or Operations Admin access required', 403) }
+  if (!user || !isManagementAdmin(user.role)) return { error: json('Super Admin or Admin access required', 403) }
   return { db, user }
 }
 
@@ -63,7 +63,7 @@ export async function PATCH(request: Request) {
     const functionalities = normalizeFunctionalities(body.functionalities)
     const bookingColumns = body.bookingColumns === undefined ? [...allBookingColumns] : normalizeBookingColumns(body.bookingColumns)
     if (!key) return json('A role is required.')
-    if (!isSuperAdmin(auth.user?.role) && (key === 'admin' || key === 'operations_admin')) return json('Only a Super Admin can change Super Admin or Operations Admin access.', 403)
+    if (!isSuperAdmin(auth.user?.role) && (key === 'admin' || key === 'operations_admin')) return json('Only a Super Admin can change Super Admin or Admin access.', 403)
     const roles = await getRoleDefinitions(db)
     const role = roles.find((item) => item.key === key)
     if (!role) return json('Role not found.', 404)

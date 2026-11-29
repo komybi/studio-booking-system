@@ -242,7 +242,6 @@ const amharic: Record<string, string> = {
   No: 'አይ',
   Admin: 'አስተዳዳሪ',
   'Super Admin': 'ዋና አስተዳዳሪ',
-  'Operations Admin': 'የስራ አስፈፃሚ አስተዳዳሪ',
   'Studio Admin': 'የስቱዲዮ አስተዳዳሪ',
   'Department Head': 'የክፍል ኃላፊ',
   Principal: 'ዋና ኃላፊ',

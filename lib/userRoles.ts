@@ -21,7 +21,7 @@ export const functionalityPermissions = [
 
 export const appRoles = [
   { value: 'admin', label: 'Super Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
-  { value: 'operations_admin', label: 'Operations Admin', permissions: [], functionalities: [], bookingColumns: [] },
+  { value: 'operations_admin', label: 'Admin', permissions: [], functionalities: [], bookingColumns: [] },
   { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
   { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns] },
   { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'], functionalities: [], bookingColumns: [...allBookingColumns] },

@@ -14,7 +14,7 @@ async function currentUser() {
 export async function GET() {
   const user = await currentUser()
   if (!user) return NextResponse.json({ message: 'Login required' }, { status: 401 })
-  if (!isManagementAdmin(user.role)) return NextResponse.json({ message: 'Super Admin or Operations Admin access required' }, { status: 403 })
+  if (!isManagementAdmin(user.role)) return NextResponse.json({ message: 'Super Admin or Admin access required' }, { status: 403 })
 
   const logs = await (await getDb()).collection('bookingAudit')
     .find({})
