@@ -51,14 +51,14 @@ const columns: { label: string; width: number; value: (booking: BookingReportRow
   { label: 'Urgency reason', width: 1.4, value: (booking) => booking.urgencyReason || '—' },
 ]
 
-export function downloadMonthlyBookingReportPdf({
-  monthLabel,
-  monthKey,
+export function downloadBookingReportPdf({
+  periodLabel,
+  periodKey,
   bookings,
   counts,
 }: {
-  monthLabel: string
-  monthKey: string
+  periodLabel: string
+  periodKey: string
   bookings: BookingReportRow[]
   counts: { approved: number; pending: number; rejected: number }
 }) {
@@ -76,7 +76,7 @@ export function downloadMonthlyBookingReportPdf({
   const drawHeader = (continued = false) => {
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(15)
-    pdf.text(`Studio Booking System - ${monthLabel} Report${continued ? ' (continued)' : ''}`, margin, y + 15)
+    pdf.text(`Studio Booking System - ${periodLabel} Report${continued ? ' (continued)' : ''}`, margin, y + 15)
     y += 26
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(9)
@@ -107,7 +107,7 @@ export function downloadMonthlyBookingReportPdf({
   pdf.setFontSize(fontSize)
 
   if (!bookings.length) {
-    pdf.text('No bookings were recorded for this month.', margin, y + 14)
+    pdf.text('No bookings were recorded for this period.', margin, y + 14)
   } else {
     bookings.forEach((booking, rowIndex) => {
       const wrapped = columns.map((column, index) => pdf.splitTextToSize(column.value(booking), columnWidths[index] - 8))
@@ -134,5 +134,8 @@ export function downloadMonthlyBookingReportPdf({
     })
   }
 
-  pdf.save(`studio-booking-report-${monthKey}.pdf`)
+  pdf.save(`studio-booking-report-${periodKey}.pdf`)
 }
+
+/** Backward-compatible alias for callers that still use the monthly name. */
+export const downloadMonthlyBookingReportPdf = downloadBookingReportPdf

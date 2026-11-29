@@ -465,9 +465,19 @@ body.standard-user-view .side-nav > button:last-of-type { display: flex !importa
 .metric-icon.amber { color: #c68539; background: #fff5e6; }
 .metric-icon.red { color: #ca6b5c; background: #fff0ed; }
 .monthly-report { display: grid; gap: 18px; }
-.report-toolbar, .report-month-picker { display: flex; align-items: center; gap: 12px; }
-.report-toolbar { justify-content: space-between; }
+.report-toolbar, .report-month-picker, .report-range-picker { display: flex; align-items: center; gap: 12px; }
+.report-toolbar { justify-content: space-between; flex-wrap: wrap; }
 .report-month-picker strong { min-width: 140px; text-align: center; color: var(--navy); font-size: 14px; }
+.report-range-picker { flex-wrap: wrap; }
+.report-range-picker strong { min-width: 230px; text-align: center; color: var(--navy); font-size: 13px; }
+.report-period-label { display: inline-flex; align-items: center; gap: 8px; color: #657287; font-size: 11px; font-weight: 700; }
+.report-period-label select, .report-range-picker input[type='date'], .report-range-picker input[type='month'] { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink); background: #fff; font-size: 12px; }
+.report-downloads { display: flex; gap: 10px; flex-wrap: wrap; }
+.secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 17px; background: #fff; color: var(--navy); font-size: 12px; font-weight: 700; }
+.secondary-button:hover { background: #f1f7fa; border-color: var(--ena-cyan); }
+.session-timeout-modal { width: min(440px, 100%); }
+.session-timeout-modal p { margin: 0 0 18px; color: #657287; font-size: 13px; line-height: 1.6; }
+.session-timeout-modal p strong { color: var(--ena-deep); }
 .monthly-request-list { max-width: 100%; overflow-x: auto; }
 .report-booking-table { width: 100%; min-width: 2100px; border-collapse: collapse; text-align: left; }
 .report-booking-table .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
@@ -547,7 +557,8 @@ body.standard-user-view .side-nav > button:last-of-type { display: flex !importa
   .daily-totals span { font-size: 10px; }
   .booking-section-actions { align-items: flex-end; flex-direction: column-reverse; gap: 8px; }
   .report-toolbar { align-items: stretch; flex-direction: column; }
-  .report-toolbar > button { justify-content: center; }
+  .report-toolbar > button, .report-downloads > button { justify-content: center; }
+  .report-range-picker { justify-content: space-between; }
 }
 
 @media (max-width: 760px) {
