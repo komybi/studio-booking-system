@@ -6,9 +6,9 @@ import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
 import { getMailFrom } from '@/lib/mail'
 import { createSession, rolePayload, setSessionCookie } from '@/lib/authSession'
-import { getRoleDefinitions, isKnownRole } from '@/lib/roleAccess'
+import { getRoleDefinitions, isKnownRole, userHasManagementAccess } from '@/lib/roleAccess'
 import { verifyTurnstile } from '@/lib/turnstile'
-import { appRoleLabel, isManagementAdmin, isOperationsAdmin, isSuperAdmin, normalizeAppRole } from '@/lib/userRoles'
+import { appRoleLabel, isSuperAdmin, normalizeAppRole } from '@/lib/userRoles'
 
 const hash = (value: string, salt: string) => createHash('sha256').update(`${salt}:${value}`).digest('hex')
 const json = (message: string, status = 400) => NextResponse.json({ message }, { status })
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
     const token = cookieStore.get('studioflow_session')?.value
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const currentUser = session ? await users.findOne({ _id: session.userId }) : null
-    if (!currentUser || !isManagementAdmin(currentUser.role)) return json('Super Admin or Admin access required', 403)
+    if (!currentUser || !(await userHasManagementAccess(db, currentUser))) return json('Super Admin or Admin access required', 403)
     const roles = await getRoleDefinitions(db)
     const userFilter = isSuperAdmin(currentUser.role) ? {} : { role: { $nin: ['admin', 'super_admin', 'superadmin'] } }
     const registeredUsers = await users.find(userFilter, { projection: { username: 1, email: 1, name: 1, role: 1, department: 1, phoneNumber: 1, createdAt: 1 } }).sort({ createdAt: -1 }).toArray()
@@ -66,7 +66,7 @@ export async function PATCH(request: Request) {
     const token = (await cookies()).get('studioflow_session')?.value
     const session = token ? await db.collection('sessions').findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const currentUser = session ? await db.collection('users').findOne({ _id: session.userId }) : null
-    if (!currentUser || !isManagementAdmin(currentUser.role)) return json('Super Admin or Admin access required', 403)
+    if (!currentUser || !(await userHasManagementAccess(db, currentUser))) return json('Super Admin or Admin access required', 403)
     const username = String(body.username ?? '').trim().toLowerCase()
     const name = String(body.name ?? '').trim()
     const email = String(body.email ?? '').trim().toLowerCase()
@@ -82,7 +82,7 @@ export async function PATCH(request: Request) {
     if (isSuperAdmin(currentUser.role)) {
       if (roleKey !== 'admin' && username === currentUser.username) return json('You cannot remove your own Super Admin access.', 400)
     } else {
-      if (roleKey === 'admin' || (username === currentUser.username && roleKey !== 'operations_admin')) {
+      if (roleKey === 'admin' || (username === currentUser.username && roleKey !== normalizeAppRole(currentUser.role))) {
         return json('Only a Super Admin can manage Super Admin accounts or change an Admin role.', 403)
       }
       const target = await db.collection('users').findOne({ username })
@@ -105,7 +105,7 @@ export async function DELETE(request: Request) {
     const token = (await cookies()).get('studioflow_session')?.value
     const session = token ? await db.collection('sessions').findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const currentUser = session ? await db.collection('users').findOne({ _id: session.userId }) : null
-    if (!currentUser || !isManagementAdmin(currentUser.role)) return json('Super Admin or Admin access required', 403)
+    if (!currentUser || !(await userHasManagementAccess(db, currentUser))) return json('Super Admin or Admin access required', 403)
     const username = String(body.username ?? '').trim().toLowerCase()
     if (!username) return json('A username is required.')
     if (username === currentUser.username) return json('You cannot delete your own account.', 400)
@@ -165,10 +165,10 @@ export async function POST(request: Request) {
     const token = cookieStore.get('studioflow_session')?.value
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const sessionUser = session ? await users.findOne({ _id: session.userId }) : null
-    const managementAdmin = Boolean(sessionUser && isManagementAdmin(sessionUser.role))
+    const managementAdmin = Boolean(sessionUser && await userHasManagementAccess(db, sessionUser))
     const isFirstSuperAdmin = !sessionUser && requestedRole === 'admin' && await users.countDocuments() === 0
     if (!managementAdmin && !isFirstSuperAdmin) return json('Only a Super Admin or Admin can create accounts. Initial Super Admin setup is only available before the first account is created.', 403)
-    if (sessionUser && isOperationsAdmin(sessionUser.role) && requestedRole === 'admin') return json('Only a Super Admin can create a Super Admin account.', 403)
+    if (sessionUser && !isSuperAdmin(sessionUser.role) && requestedRole === 'admin') return json('Only a Super Admin can create a Super Admin account.', 403)
     if (username.length < 3) return json('Username must be 3+ characters')
     if (!email.includes('@')) return json('A valid email is required')
     if (!phoneNumber) return json('A phone number is required.')
@@ -208,7 +208,7 @@ const suppliedPassword = String(body.password ?? '')
     const token = cookieStore.get('studioflow_session')?.value
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
     const admin = session ? await users.findOne({ _id: session.userId }) : null
-    if (!admin || !isManagementAdmin(admin.role)) return json('Super Admin or Admin access required', 403)
+    if (!admin || !(await userHasManagementAccess(db, admin))) return json('Super Admin or Admin access required', 403)
     const username = String(body.username ?? '').trim().toLowerCase()
     if (!username) return json('A username is required.')
     if (username === admin.username) return json('Use the profile password option to change your own password.', 400)

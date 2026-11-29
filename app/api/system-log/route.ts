@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getDb } from '@/lib/db'
-import { isManagementAdmin } from '@/lib/userRoles'
+import { userHasManagementAccess } from '@/lib/roleAccess'
 
 async function currentUser() {
   const token = (await cookies()).get('studioflow_session')?.value
@@ -14,9 +14,10 @@ async function currentUser() {
 export async function GET() {
   const user = await currentUser()
   if (!user) return NextResponse.json({ message: 'Login required' }, { status: 401 })
-  if (!isManagementAdmin(user.role)) return NextResponse.json({ message: 'Super Admin or Admin access required' }, { status: 403 })
+  const db = await getDb()
+  if (!(await userHasManagementAccess(db, user))) return NextResponse.json({ message: 'Super Admin or Admin access required' }, { status: 403 })
 
-  const logs = await (await getDb()).collection('bookingAudit')
+  const logs = await db.collection('bookingAudit')
     .find({})
     .sort({ at: -1 })
     .limit(500)

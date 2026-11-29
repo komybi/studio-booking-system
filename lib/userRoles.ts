@@ -30,7 +30,6 @@ const allManagementPermissions = managementPermissions.map((permission) => permi
 
 export const appRoles = [
   { value: 'admin', label: 'Super Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns], managementPermissions: [...allManagementPermissions] },
-  { value: 'operations_admin', label: 'Admin', permissions: [], functionalities: [], bookingColumns: [], managementPermissions: [...allManagementPermissions] },
   { value: 'studio_admin', label: 'Studio Admin', permissions: ['overview', 'bookings', 'guests', 'calendar', 'reports'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns], managementPermissions: [] },
   { value: 'department_head', label: 'Department Head', permissions: ['overview', 'bookings', 'calendar'], functionalities: ['create_bookings'], bookingColumns: [...allBookingColumns], managementPermissions: [] },
   { value: 'principal', label: 'Principal', permissions: ['overview', 'bookings', 'calendar'], functionalities: [], bookingColumns: [...allBookingColumns], managementPermissions: [] },
@@ -89,6 +88,7 @@ export function appRoleLabel(role: unknown, roles: RoleDefinition[] = []): strin
   if (custom) return custom.name
   const canonical = appRoles.find((item) => item.value === normalized)
   if (canonical) return canonical.label
+  if (normalized === 'operations_admin') return 'Admin'
   const raw = String(role ?? '').trim()
   return raw || 'Studio User (Viewer)'
 }
@@ -157,6 +157,14 @@ export function isOperationsAdmin(role: unknown): boolean {
 
 export function isManagementAdmin(role: unknown): boolean {
   return isSuperAdmin(role) || isOperationsAdmin(role)
+}
+
+/** A custom role gets management access when all four management boxes are checked. */
+export function hasManagementAccess(role: unknown, managementPermissionsValue?: unknown): boolean {
+  if (isManagementAdmin(role)) return true
+  if (managementPermissionsValue === undefined) return false
+  const permissions = normalizeManagementPermissions(managementPermissionsValue)
+  return allManagementPermissions.every((permission) => permissions.includes(permission))
 }
 
 /** Kept for existing callers: the original Admin role is now the Super Admin role. */

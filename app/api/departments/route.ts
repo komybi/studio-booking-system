@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
-import { isManagementAdmin } from '@/lib/userRoles'
+import { userHasManagementAccess } from '@/lib/roleAccess'
 
 async function getCurrentUser() {
   const token = (await cookies()).get('studioflow_session')?.value
@@ -49,7 +49,8 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const user = await getCurrentUser()
-    if (!user || !isManagementAdmin(user.role)) {
+    const db = await getDb()
+    if (!user || !(await userHasManagementAccess(db, user))) {
       return NextResponse.json({ message: 'Super Admin or Admin access required' }, { status: user ? 403 : 401 })
     }
 
@@ -59,7 +60,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Enter a department name between 1 and 80 characters.' }, { status: 400 })
     }
 
-    const db = await getDb()
     const departments = db.collection('departments')
     const deletions = db.collection('department_deletions')
     await departments.createIndex({ key: 1 }, { unique: true })
@@ -87,7 +87,8 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const user = await getCurrentUser()
-    if (!user || !isManagementAdmin(user.role)) {
+    const db = await getDb()
+    if (!user || !(await userHasManagementAccess(db, user))) {
       return NextResponse.json({ message: 'Super Admin or Admin access required' }, { status: user ? 403 : 401 })
     }
 
@@ -96,7 +97,7 @@ export async function DELETE(request: Request) {
     if (!name) return NextResponse.json({ message: 'Enter a department name.' }, { status: 400 })
 
     const key = departmentKey(name)
-    const db = await getDb()
+
     const departments = db.collection('departments')
     const deletions = db.collection('department_deletions')
     await deletions.createIndex({ key: 1 }, { unique: true })

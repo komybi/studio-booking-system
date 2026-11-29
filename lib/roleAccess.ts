@@ -7,11 +7,12 @@ import {
   defaultFunctionalitiesForRole,
   defaultManagementPermissionsForRole,
   defaultPermissionsForRole,
-  isOperationsAdmin,
+  hasManagementAccess,
   isSuperAdmin,
   normalizeAppRole,
   normalizeBookingColumns,
   normalizeFunctionalities,
+  normalizeManagementPermissions,
   normalizePermissions,
   roleKey,
   type AccessPermission,
@@ -47,14 +48,13 @@ export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
       permissions: override?.permissions !== undefined ? normalizePermissions(override.permissions) : normalizePermissions(role.permissions),
       functionalities: override?.functionalities !== undefined ? normalizeFunctionalities(override.functionalities) : normalizeFunctionalities(role.functionalities),
       bookingColumns: override?.bookingColumns !== undefined ? normalizeBookingColumns(override.bookingColumns) : normalizeBookingColumns(role.bookingColumns),
-      managementPermissions: [],
+      managementPermissions: override?.managementPermissions !== undefined ? normalizeManagementPermissions(override.managementPermissions) : normalizeManagementPermissions(role.managementPermissions),
       builtIn: false,
     }
   })
   return [...defaults, ...customs].map((role) => {
-    // Super Admin always has full workspace access; Admin is management-only.
+    // Super Admin always keeps full workspace and management access.
     if (isSuperAdmin(role.key)) return { ...role, permissions: defaultPermissionsForRole(role.key), functionalities: defaultFunctionalitiesForRole(role.key), bookingColumns: defaultBookingColumnsForRole(role.key), managementPermissions: defaultManagementPermissionsForRole(role.key) }
-    if (isOperationsAdmin(role.key)) return { ...role, permissions: [], functionalities: [], bookingColumns: [], managementPermissions: defaultManagementPermissionsForRole(role.key) }
     const override = overrideMap.get(role.key)
     if (!override) return role
     return {
@@ -82,6 +82,18 @@ export async function getEffectiveBookingColumns(db: Db, role: unknown): Promise
   const key = normalizeAppRole(role)
   const roles = await getRoleDefinitions(db)
   return roles.find((item) => item.key === key)?.bookingColumns ?? (key === 'viewer' ? [...allBookingColumns] : defaultBookingColumnsForRole(key))
+}
+
+export async function getEffectiveManagementPermissions(db: Db, role: unknown): Promise<ManagementPermission[]> {
+  const key = normalizeAppRole(role)
+  const roles = await getRoleDefinitions(db)
+  return roles.find((item) => item.key === key)?.managementPermissions ?? []
+}
+
+export async function userHasManagementAccess(db: Db, user: unknown): Promise<boolean> {
+  if (!user || typeof user !== 'object') return false
+  const role = (user as { role?: unknown }).role
+  return hasManagementAccess(role, await getEffectiveManagementPermissions(db, role))
 }
 
 export async function isKnownRole(db: Db, role: unknown): Promise<boolean> {
