@@ -366,6 +366,9 @@ const amharic: Record<string, string> = {
   'Stay signed in': 'በመግባትዎ ይቆዩ',
   'Sign out now': 'አሁን ውጣ',
   'Your session ended after 30 minutes of inactivity.': 'ምንም እንቅስቃሴ ካለመደረጉ 30 ደቂቃዎች በኋላ ክፍለ ጊዜዎ ተጠናቀቀ።',
+  'Download CSV': 'CSV አውርድ',
+  'The report was downloaded as a CSV file.': 'ሪፖርቱ እንደ CSV ፋይል ወርዷል።',
+  'Unable to generate the CSV report. Please try again.': 'የ CSV ሪፖርቱን ማመንጨት አልተቻለም። እባክዎን ይሞክሩ።',
 }
 
 export function translate(text: string, language: Language) {

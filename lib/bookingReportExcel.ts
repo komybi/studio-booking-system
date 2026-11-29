@@ -223,15 +223,43 @@ export function buildBookingReportWorkbook(data: BookingReportData) {
   ])
 }
 
-export function downloadBookingReportXlsx(data: BookingReportData) {
-  const blob = buildBookingReportWorkbook(data)
-  const safeKey = data.periodKey.replace(/[^a-zA-Z0-9-_]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'report'
+export function buildBookingReportCsv(data: BookingReportData) {
+  const escape = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`
+  const rows = [
+    columns.map((column) => escape(column.label)).join(','),
+    ...data.bookings.map((booking) => columns.map((column) => escape(column.value(booking))).join(',')),
+  ]
+  return `\uFEFF${rows.join('\r\n')}`
+}
+
+function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `studio-bookings-${safeKey}.xlsx`
+  anchor.download = filename
+  anchor.style.display = 'none'
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  URL.revokeObjectURL(url)
+  // Revoking immediately can cancel the download in some browsers, leaving a
+  // broken file that Windows may try to open with a media app.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+function reportFileKey(periodKey: string) {
+  return periodKey.replace(/[^a-zA-Z0-9-_]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'report'
+}
+
+export function downloadBookingReportXlsx(data: BookingReportData) {
+  triggerDownload(
+    buildBookingReportWorkbook(data),
+    `studio-bookings-${reportFileKey(data.periodKey)}.xlsx`,
+  )
+}
+
+export function downloadBookingReportCsv(data: BookingReportData) {
+  triggerDownload(
+    new Blob([buildBookingReportCsv(data)], { type: 'text/csv;charset=utf-8' }),
+    `studio-bookings-${reportFileKey(data.periodKey)}.csv`,
+  )
 }
