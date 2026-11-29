@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { getDb } from '@/lib/db'
 import { getRoleDefinitions, userHasManagementAccess } from '@/lib/roleAccess'
-import { allBookingColumns, appRoles, isSuperAdmin, normalizeAppRole, normalizeBookingColumns, normalizeFunctionalities, normalizeManagementPermissions, normalizePermissions, roleKey } from '@/lib/userRoles'
+import { allBookingColumns, appRoles, isSuperAdmin, normalizeAppRole, normalizeBookingColumns, normalizeFunctionalities, normalizeManagementPermissions, permissionsWithManagementOverview, roleKey } from '@/lib/userRoles'
 
 const json = (message: string, status = 400) => NextResponse.json({ message }, { status })
 
@@ -37,8 +37,8 @@ export async function POST(request: Request) {
     const name = String(body.name ?? '').trim()
     const requestedKey = roleKey(name)
     const key = requestedKey === 'admin' ? 'admin_management' : requestedKey
-    const permissions = normalizePermissions(body.permissions)
     const managementPermissions = normalizeManagementPermissions(body.managementPermissions)
+    const permissions = permissionsWithManagementOverview(body.permissions, managementPermissions)
     const functionalities = normalizeFunctionalities(body.functionalities)
     const bookingColumns = body.bookingColumns === undefined ? [...allBookingColumns] : normalizeBookingColumns(body.bookingColumns)
     if (key.length < 2 || key.length > 40) return json('Enter a role name with 2–40 characters.')
@@ -61,8 +61,8 @@ export async function PATCH(request: Request) {
     const db = auth.db!
     const body = await request.json().catch(() => ({}))
     const key = roleKey(body.key)
-    const permissions = normalizePermissions(body.permissions)
     const managementPermissions = normalizeManagementPermissions(body.managementPermissions)
+    const permissions = permissionsWithManagementOverview(body.permissions, managementPermissions)
     const functionalities = normalizeFunctionalities(body.functionalities)
     const bookingColumns = body.bookingColumns === undefined ? [...allBookingColumns] : normalizeBookingColumns(body.bookingColumns)
     if (!key) return json('A role is required.')

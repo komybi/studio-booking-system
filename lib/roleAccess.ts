@@ -8,12 +8,14 @@ import {
   defaultManagementPermissionsForRole,
   defaultPermissionsForRole,
   hasManagementAccess,
+  isOperationsAdmin,
   isSuperAdmin,
   normalizeAppRole,
   normalizeBookingColumns,
   normalizeFunctionalities,
   normalizeManagementPermissions,
   normalizePermissions,
+  permissionsWithManagementOverview,
   roleKey,
   type AccessPermission,
   type BookingColumn,
@@ -45,7 +47,10 @@ export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
     return {
       key,
       name: String(role.name ?? ''),
-      permissions: override?.permissions !== undefined ? normalizePermissions(override.permissions) : normalizePermissions(role.permissions),
+      permissions: permissionsWithManagementOverview(
+        override?.permissions !== undefined ? normalizePermissions(override.permissions) : normalizePermissions(role.permissions),
+        override?.managementPermissions !== undefined ? normalizeManagementPermissions(override.managementPermissions) : normalizeManagementPermissions(role.managementPermissions),
+      ),
       functionalities: override?.functionalities !== undefined ? normalizeFunctionalities(override.functionalities) : normalizeFunctionalities(role.functionalities),
       bookingColumns: override?.bookingColumns !== undefined ? normalizeBookingColumns(override.bookingColumns) : normalizeBookingColumns(role.bookingColumns),
       managementPermissions: override?.managementPermissions !== undefined ? normalizeManagementPermissions(override.managementPermissions) : normalizeManagementPermissions(role.managementPermissions),
@@ -59,17 +64,23 @@ export async function getRoleDefinitions(db: Db): Promise<RoleDefinition[]> {
     if (!override) return role
     return {
       ...role,
-      permissions: override.permissions !== undefined ? normalizePermissions(override.permissions) : role.permissions,
+      permissions: permissionsWithManagementOverview(
+        override.permissions !== undefined ? normalizePermissions(override.permissions) : role.permissions,
+        override.managementPermissions !== undefined ? normalizeManagementPermissions(override.managementPermissions) : role.managementPermissions,
+      ),
+      managementPermissions: override.managementPermissions !== undefined ? normalizeManagementPermissions(override.managementPermissions) : role.managementPermissions,
       functionalities: override.functionalities !== undefined ? normalizeFunctionalities(override.functionalities) : role.functionalities,
       bookingColumns: override.bookingColumns !== undefined ? normalizeBookingColumns(override.bookingColumns) : role.bookingColumns,
     }
   })
 }
 
-export async function getEffectivePermissions(db: Db, role: unknown): Promise<AccessPermission[]> {
-  const key = normalizeAppRole(role)
+export async function getEffectivePermissions(db: Db, roleValue: unknown): Promise<AccessPermission[]> {
+  const key = normalizeAppRole(roleValue)
   const roles = await getRoleDefinitions(db)
-  return roles.find((item) => item.key === key)?.permissions ?? []
+  const definition = roles.find((item) => item.key === key)
+  if (definition) return definition.permissions
+  return isOperationsAdmin(key) ? ['overview'] : []
 }
 
 export async function getEffectiveFunctionalities(db: Db, role: unknown): Promise<FunctionalityPermission[]> {

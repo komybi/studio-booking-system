@@ -159,12 +159,21 @@ export function isManagementAdmin(role: unknown): boolean {
   return isSuperAdmin(role) || isOperationsAdmin(role)
 }
 
-/** A custom role gets management access when all four management boxes are checked. */
-export function hasManagementAccess(role: unknown, managementPermissionsValue?: unknown): boolean {
-  if (isManagementAdmin(role)) return true
+export function hasFullManagementAccess(managementPermissionsValue?: unknown): boolean {
   if (managementPermissionsValue === undefined) return false
   const permissions = normalizeManagementPermissions(managementPermissionsValue)
   return allManagementPermissions.every((permission) => permissions.includes(permission))
+}
+
+/** A custom role gets management access when all four management boxes are checked. */
+export function hasManagementAccess(role: unknown, managementPermissionsValue?: unknown): boolean {
+  return isManagementAdmin(role) || hasFullManagementAccess(managementPermissionsValue)
+}
+
+/** Management roles always include the dashboard Overview page. */
+export function permissionsWithManagementOverview(permissions: unknown, managementPermissionsValue?: unknown): AccessPermission[] {
+  const normalized = normalizePermissions(permissions)
+  return hasFullManagementAccess(managementPermissionsValue) && !normalized.includes('overview') ? ['overview', ...normalized] : normalized
 }
 
 /** Kept for existing callers: the original Admin role is now the Super Admin role. */
