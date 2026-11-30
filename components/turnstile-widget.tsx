@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react'
 
 type TurnstileApi = {
   render: (element: HTMLElement, options: Record<string, unknown>) => string
-  reset: (widgetId?: string) => void
+  reset: (widgetId: string) => void
+  remove: (widgetId: string) => void
 }
 
 declare global {
@@ -13,48 +14,99 @@ declare global {
   }
 }
 
-export default function TurnstileWidget({ siteKey, onToken }: { siteKey: string; onToken: (token: string) => void }) {
+export type TurnstileTheme = 'light' | 'dark' | 'auto'
+export type TurnstileSize = 'normal' | 'compact'
+
+interface TurnstileWidgetProps {
+  siteKey: string
+  onToken: (token: string) => void
+  theme?: TurnstileTheme
+  size?: TurnstileSize
+}
+
+/**
+ * Renders the Cloudflare Turnstile challenge widget.
+ *
+ * - Loads the Turnstile script on demand (once per page).
+ * - Calls `onToken('')` when the token expires or on error so the parent
+ *   form can clear its stored token.
+ * - Removes the widget properly on unmount to avoid orphaned iframes.
+ */
+export default function TurnstileWidget({
+  siteKey,
+  onToken,
+  theme = 'light',
+  size = 'normal',
+}: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const widgetIdRef = useRef<string | null>(null)
+  // Keep the callback ref stable so the render closure never stales.
   const onTokenRef = useRef(onToken)
   onTokenRef.current = onToken
 
   useEffect(() => {
     if (!siteKey || !containerRef.current) return
-    let cancelled = false
-    let widgetId: string | undefined
 
-    const render = () => {
-      if (cancelled || !window.turnstile || !containerRef.current) return
+    let mounted = true
+
+    function renderWidget() {
+      if (!mounted || !window.turnstile || !containerRef.current) return
+
+      // If a widget is already rendered in this container, remove it first.
+      if (widgetIdRef.current) {
+        try { window.turnstile!.remove(widgetIdRef.current) } catch { /* ignore */ }
+        widgetIdRef.current = null
+      }
+
+      // Clear any stale iframe the previous render may have left.
       containerRef.current.innerHTML = ''
-      widgetId = window.turnstile.render(containerRef.current, {
+
+      widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
-        theme: 'light',
-        callback: (token: string) => { if (!cancelled) onTokenRef.current(token) },
-        'expired-callback': () => { if (!cancelled) onTokenRef.current('') },
-        'error-callback': () => { if (!cancelled) onTokenRef.current('') },
+        theme,
+        size,
+        callback: (token: string) => { if (mounted) onTokenRef.current(token) },
+        'expired-callback': () => { if (mounted) onTokenRef.current('') },
+        'error-callback': () => { if (mounted) onTokenRef.current('') },
       })
     }
 
     if (window.turnstile) {
-      render()
+      renderWidget()
     } else {
-      let script = document.querySelector<HTMLScriptElement>('script[data-studioflow-turnstile]')
+      // Reuse an existing script tag if another widget already injected it.
+      let script = document.querySelector<HTMLScriptElement>(
+        'script[data-studioflow-turnstile]',
+      )
       if (!script) {
         script = document.createElement('script')
-        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+        script.src =
+          'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
         script.async = true
         script.defer = true
         script.dataset.studioflowTurnstile = 'true'
         document.head.appendChild(script)
       }
-      script.addEventListener('load', render, { once: true })
+      script.addEventListener('load', renderWidget, { once: true })
     }
 
     return () => {
-      cancelled = true
-      if (widgetId && window.turnstile) window.turnstile.reset(widgetId)
+      mounted = false
+      if (widgetIdRef.current && window.turnstile) {
+        try { window.turnstile.remove(widgetIdRef.current) } catch { /* ignore */ }
+        widgetIdRef.current = null
+      }
     }
-  }, [siteKey])
+  // Re-render if siteKey, theme, or size change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteKey, theme, size])
 
-  return <div className="turnstile-widget" ref={containerRef} />
+  return (
+    <div
+      ref={containerRef}
+      className="turnstile-widget"
+      aria-label="Human verification challenge"
+      role="region"
+    />
+  )
 }

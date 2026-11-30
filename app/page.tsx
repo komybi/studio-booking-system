@@ -99,9 +99,11 @@ export default function Page() {
   const [auth, setAuth] = useState({ username: '', password: '' })
   const [authConfig, setAuthConfig] = useState({ googleEnabled: false, turnstileEnabled: false, turnstileSiteKey: '' })
   const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
   const [showForgot, setShowForgot] = useState(false)
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotCaptchaToken, setForgotCaptchaToken] = useState('')
+  const [forgotCaptchaResetKey, setForgotCaptchaResetKey] = useState(0)
   const [newUserRole, setNewUserRole] = useState('viewer')
   const [newUserDepartment, setNewUserDepartment] = useState('')
   const [roles, setRoles] = useState<RoleDefinition[]>(() => appRoles.map((role) => ({ key: role.value, name: role.label, permissions: [...role.permissions] as AccessPermission[], functionalities: [...role.functionalities] as FunctionalityPermission[], bookingColumns: [...role.bookingColumns] as BookingColumn[], managementPermissions: [...role.managementPermissions] as ManagementPermission[], builtIn: true })))
@@ -568,11 +570,16 @@ export default function Page() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
         setMessage(data.message || 'Login failed (' + response.status + ').')
+        // Reset the widget — Turnstile tokens are single-use.
+        setCaptchaToken('')
+        setCaptchaResetKey((k) => k + 1)
         return
       }
       setUser(data.user)
     } catch {
       setMessage('Unable to reach the server. Please try again.')
+      setCaptchaToken('')
+      setCaptchaResetKey((k) => k + 1)
     }
   }
   async function submitForgotPassword(event: FormEvent) {
@@ -586,13 +593,21 @@ export default function Page() {
         body: JSON.stringify({ email: forgotEmail, captchaToken: forgotCaptchaToken }),
       })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) return setMessage(t(data.message || 'Unable to send the reset email.'))
+      if (!response.ok) {
+        setMessage(t(data.message || 'Unable to send the reset email.'))
+        // Reset the widget — token is consumed even on failure.
+        setForgotCaptchaToken('')
+        setForgotCaptchaResetKey((k) => k + 1)
+        return
+      }
       setShowForgot(false)
       setForgotEmail('')
       setForgotCaptchaToken('')
       showSuccess(t(data.message || 'If an account exists for that email, a reset link has been sent.'))
     } catch {
       setMessage('Unable to reach the server. Please try again.')
+      setForgotCaptchaToken('')
+      setForgotCaptchaResetKey((k) => k + 1)
     }
   }
   async function changePassword(event: FormEvent) { event.preventDefault(); setMessage(''); if (passwordForm.password.length < 8) return setMessage('Password must be 8+ characters.'); if (passwordForm.password !== passwordForm.confirm) return setMessage('Passwords do not match.'); try { const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'change-password', password: passwordForm.password }) }); const data = await response.json(); if (!response.ok) return setMessage(data.message || 'Unable to change password.'); setPasswordForm({ password: '', confirm: '' }); setShowPassword(false); showSuccess('Password changed successfully.'); } catch { setMessage('Unable to reach the server. Please try again.'); } }
@@ -781,8 +796,10 @@ export default function Page() {
       setShowNotifications(false)
       setShowPassword(false)
       setCaptchaToken('')
+      setCaptchaResetKey((k) => k + 1)
       setShowForgot(false)
       setForgotCaptchaToken('')
+      setForgotCaptchaResetKey((k) => k + 1)
       setActive('Overview')
       setMobileMenuOpen(false)
       setBookingRefreshError('')
@@ -831,7 +848,7 @@ export default function Page() {
           <label>{t("Username or email")}<input required autoComplete="username" placeholder={t("Enter username or email")} value={auth.username} onChange={(event) => setAuth({ ...auth, username: event.target.value })} /></label>
           <label>{t("Password")}<div className="password-field"><input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder={t("Enter your password")} value={auth.password} onChange={(event) => setAuth({ ...auth, password: event.target.value })} /><button type="button" className="password-toggle" aria-label={t(showPassword ? 'Hide password' : 'Show password')} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button></div></label>
           <button type="button" className="auth-forgot-link" onClick={() => { setMessage(''); setShowForgot(true) }}>{t("Forgot password?")}</button>
-          {authConfig.turnstileEnabled && <TurnstileWidget siteKey={authConfig.turnstileSiteKey} onToken={setCaptchaToken} />}
+          {authConfig.turnstileEnabled && <TurnstileWidget key={`login-${captchaResetKey}`} siteKey={authConfig.turnstileSiteKey} onToken={setCaptchaToken} />}
           {message && <div className="form-message" role="status">{message}</div>}
           <button className="primary-button" type="submit">{t("Login")}</button>
         </form>
@@ -845,7 +862,7 @@ export default function Page() {
       </div>
       {toast && <div className="action-toast" role="status" aria-live="polite"><span className="action-toast-icon"><Check size={18} /></span><p>{toast.text}</p><button type="button" className="action-toast-close" aria-label={t("Dismiss message")} onClick={() => setToast(null)}><X size={15} /></button></div>}
     </main>
-    {showForgot && <Modal title={t('Forgot password')} eyebrow={t('ACCOUNT RECOVERY')} onClose={() => { setShowForgot(false); setMessage(''); setForgotCaptchaToken('') }}><form className="booking-form" onSubmit={submitForgotPassword}><p className="muted-copy">{t('Enter the email address on your studio account. We will send a reset link if the account exists.')}</p><label>{t('Email address')}<input required type="email" autoComplete="email" value={forgotEmail} onChange={(event) => setForgotEmail(event.target.value)} /></label>{authConfig.turnstileEnabled && <TurnstileWidget siteKey={authConfig.turnstileSiteKey} onToken={setForgotCaptchaToken} />}{message && <div className="form-message" role="status">{message}</div>}<div className="modal-actions"><button type="button" className="ghost-button" onClick={() => { setShowForgot(false); setMessage(''); setForgotCaptchaToken('') }}>{t('Cancel')}</button><button className="primary-button"><Mail size={16} /> {t('Send reset link')}</button></div></form></Modal>}
+    {showForgot && <Modal title={t('Forgot password')} eyebrow={t('ACCOUNT RECOVERY')} onClose={() => { setShowForgot(false); setMessage(''); setForgotCaptchaToken('') }}><form className="booking-form" onSubmit={submitForgotPassword}><p className="muted-copy">{t('Enter the email address on your studio account. We will send a reset link if the account exists.')}</p><label>{t('Email address')}<input required type="email" autoComplete="email" value={forgotEmail} onChange={(event) => setForgotEmail(event.target.value)} /></label>{authConfig.turnstileEnabled && <TurnstileWidget key={`forgot-${forgotCaptchaResetKey}`} siteKey={authConfig.turnstileSiteKey} onToken={setForgotCaptchaToken} />}{message && <div className="form-message" role="status">{message}</div>}<div className="modal-actions"><button type="button" className="ghost-button" onClick={() => { setShowForgot(false); setMessage(''); setForgotCaptchaToken('') }}>{t('Cancel')}</button><button className="primary-button"><Mail size={16} /> {t('Send reset link')}</button></div></form></Modal>}
   </>
 
   const pending = bookings.filter((b) => b.status === 'Pending' && (canViewAllBookings(user.role, user.permissions) || b.requestedBy === user.username))
