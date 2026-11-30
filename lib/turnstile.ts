@@ -1,9 +1,15 @@
-export type TurnstileConfig = { enabled: boolean; siteKey: string; secretKey: string }
+export type TurnstileConfig = {
+  enabled: boolean
+  misconfigured: boolean
+  siteKey: string
+  secretKey: string
+}
 
 export function getTurnstileConfig(): TurnstileConfig {
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ?? ''
   const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim() ?? ''
-  return { enabled: Boolean(siteKey && secretKey), siteKey, secretKey }
+  const enabled = Boolean(siteKey && secretKey)
+  return { enabled, misconfigured: Boolean(siteKey) !== Boolean(secretKey), siteKey, secretKey }
 }
 
 const VERIFY_ENDPOINT = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
@@ -16,8 +22,11 @@ const VERIFY_ENDPOINT = 'https://challenges.cloudflare.com/turnstile/v0/siteveri
 export async function verifyTurnstile(
   token: unknown,
   request: Request,
-): Promise<{ ok: boolean; error?: string }> {
-  const { enabled, secretKey } = getTurnstileConfig()
+): Promise<{ ok: boolean; error?: string; status?: number }> {
+  const { enabled, misconfigured, secretKey } = getTurnstileConfig()
+  if (misconfigured) {
+    return { ok: false, error: 'Turnstile is misconfigured. Configure both Turnstile keys.', status: 503 }
+  }
   if (!enabled) return { ok: true }
 
   const response = String(token ?? '').trim()
@@ -33,9 +42,13 @@ export async function verifyTurnstile(
       // Keep Cloudflare's verify endpoint out of Next's fetch cache.
       cache: 'no-store',
       body: form,
+      signal: AbortSignal.timeout(10_000),
     })
+    if (!verification.ok) {
+      return { ok: false, error: 'Unable to verify the challenge. Please try again.' }
+    }
     const data = (await verification.json().catch(() => null)) as { success?: boolean } | null
-    if (!data?.success) return { ok: false, error: 'Verification failed. Please try again.' }
+    if (data?.success !== true) return { ok: false, error: 'Verification failed. Please try again.' }
     return { ok: true }
   } catch (error) {
     console.error('[v0] Turnstile verification failed', error)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 type TurnstileApi = {
   render: (element: HTMLElement, options: Record<string, unknown>) => string
@@ -40,6 +40,7 @@ export default function TurnstileWidget({
 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const widgetIdRef = useRef<string | null>(null)
+  const [loadError, setLoadError] = useState(false)
   // Keep the callback ref stable so the render closure never stales.
   const onTokenRef = useRef(onToken)
   onTokenRef.current = onToken
@@ -48,9 +49,18 @@ export default function TurnstileWidget({
     if (!siteKey || !containerRef.current) return
 
     let mounted = true
+    let script: HTMLScriptElement | null = null
+
+    function handleScriptError() {
+      if (mounted) setLoadError(true)
+    }
 
     function renderWidget() {
-      if (!mounted || !window.turnstile || !containerRef.current) return
+      if (!mounted || !containerRef.current) return
+      if (!window.turnstile) {
+        setLoadError(true)
+        return
+      }
 
       // If a widget is already rendered in this container, remove it first.
       if (widgetIdRef.current) {
@@ -75,7 +85,7 @@ export default function TurnstileWidget({
       renderWidget()
     } else {
       // Reuse an existing script tag if another widget already injected it.
-      let script = document.querySelector<HTMLScriptElement>(
+      script = document.querySelector<HTMLScriptElement>(
         'script[data-studioflow-turnstile]',
       )
       if (!script) {
@@ -88,10 +98,13 @@ export default function TurnstileWidget({
         document.head.appendChild(script)
       }
       script.addEventListener('load', renderWidget, { once: true })
+      script.addEventListener('error', handleScriptError, { once: true })
     }
 
     return () => {
       mounted = false
+      script?.removeEventListener('load', renderWidget)
+      script?.removeEventListener('error', handleScriptError)
       if (widgetIdRef.current && window.turnstile) {
         try { window.turnstile.remove(widgetIdRef.current) } catch { /* ignore */ }
         widgetIdRef.current = null
@@ -107,6 +120,8 @@ export default function TurnstileWidget({
       className="turnstile-widget"
       aria-label="Human verification challenge"
       role="region"
-    />
+    >
+      {loadError && <p role="alert">Unable to load verification. Check your connection and refresh the page.</p>}
+    </div>
   )
 }
