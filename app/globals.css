@@ -742,7 +742,10 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 .google-button:hover:not(:disabled) { background: #f8fbff; border-color: var(--ena-cyan); }
 .google-button:disabled { opacity: .55; cursor: not-allowed; }
 .google-mark { color: #4285f4; font-size: 20px; font-weight: 900; line-height: 1; }
-.turnstile-widget { min-height: 66px; display: flex; justify-content: center; }
+/* Turnstile widget — reserve space to prevent layout shift while the iframe loads */
+.turnstile-widget { min-height: 66px; display: flex; justify-content: center; align-items: center; }
+/* Keep the iframe centred and never overflow narrow auth cards */
+.turnstile-widget iframe { max-width: 100%; }
 .form-message.success-message { display: flex; align-items: center; gap: 8px; }
 .role-add-form { flex-wrap: wrap; }
 .role-add-form .permission-fieldset { flex: 1 1 240px; min-width: 220px; }

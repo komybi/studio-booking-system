@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
     const captcha = await verifyTurnstile(body.captchaToken, request)
-    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', 403)
+    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', captcha.status ?? 403)
     const token = String(body.token ?? '').trim()
     const password = String(body.password ?? '')
     if (!token) return json('The reset link is invalid.')

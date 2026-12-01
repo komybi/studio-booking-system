@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react'
 import { Check, Eye, EyeOff, Globe, X } from 'lucide-react'
+import TurnstileWidget from '@/components/turnstile-widget'
 import { useLanguage } from '@/lib/i18n'
 import { ETHIOPIAN_PHONE_PATTERN, normalizeEthiopianPhone } from '@/lib/phone'
 
@@ -13,6 +14,10 @@ export default function RegisterPage() {
   const [toast, setToast] = useState('')
   const [bootstrapAvailable, setBootstrapAvailable] = useState<boolean | null>(null)
   const [bootstrapError, setBootstrapError] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
+  const [turnstileEnabled, setTurnstileEnabled] = useState(false)
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState('')
 
   useEffect(() => {
     if (!toast) return
@@ -22,13 +27,25 @@ export default function RegisterPage() {
 
   useEffect(() => {
     let active = true
-    fetch('/api/auth?resource=bootstrap', { cache: 'no-store' })
-      .then(async (response) => {
-        const data = await response.json().catch(() => null)
-        if (!response.ok || typeof data?.canInitialize !== 'boolean') {
-          throw new Error(data?.message || 'Unable to check initial account setup.')
-        }
-        if (active) setBootstrapAvailable(data.canInitialize)
+    // Check whether initial setup is still allowed and load captcha config in parallel.
+    Promise.all([
+      fetch('/api/auth?resource=bootstrap', { cache: 'no-store' })
+        .then(async (response) => {
+          const data = await response.json().catch(() => null)
+          if (!response.ok || typeof data?.canInitialize !== 'boolean') {
+            throw new Error(data?.message || 'Unable to check initial account setup.')
+          }
+          return data as { canInitialize: boolean }
+        }),
+      fetch('/api/auth/config', { cache: 'no-store' })
+        .then(async (response) => response.ok ? await response.json() : {})
+        .catch(() => ({})),
+    ])
+      .then(([bootstrap, config]) => {
+        if (!active) return
+        setBootstrapAvailable(bootstrap.canInitialize)
+        setTurnstileEnabled(Boolean(config.turnstileEnabled))
+        setTurnstileSiteKey(String(config.turnstileSiteKey ?? ''))
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -41,14 +58,37 @@ export default function RegisterPage() {
     event.preventDefault()
     setMessage('')
     setToast('')
+    if (turnstileEnabled && !captchaToken) return setMessage(t('Complete the verification checkbox.'))
     try {
-      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'register', ...form }) })
+      const response = await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'register', ...form, captchaToken }),
+      })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) return setMessage(data.message || `Registration failed (${response.status}).`)
-      setToast(data.emailSent ? 'Account created. Login details were sent by email.' : data.emailError ? `Account created, but email delivery failed: ${data.emailError}` : data.temporaryPassword ? `Account created. Temporary password: ${data.temporaryPassword}` : 'Account created successfully.')
+      if (!response.ok) {
+        setMessage(data.message || `Registration failed (${response.status}).`)
+        // Token is single-use — reset the widget so the user can retry.
+        setCaptchaToken('')
+        setCaptchaResetKey((k) => k + 1)
+        return
+      }
+      setToast(
+        data.emailSent
+          ? 'Account created. Login details were sent by email.'
+          : data.emailError
+          ? `Account created, but email delivery failed: ${data.emailError}`
+          : data.temporaryPassword
+          ? `Account created. Temporary password: ${data.temporaryPassword}`
+          : 'Account created successfully.',
+      )
       setForm({ name: '', username: '', email: '', password: '', role: 'admin', phoneNumber: '' })
+      setCaptchaToken('')
+      setCaptchaResetKey((k) => k + 1)
     } catch {
       setMessage('Unable to reach the server. Please try again.')
+      setCaptchaToken('')
+      setCaptchaResetKey((k) => k + 1)
     }
   }
 

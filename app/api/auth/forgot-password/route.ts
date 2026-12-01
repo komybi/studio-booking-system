@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
     const captcha = await verifyTurnstile(body.captchaToken, request)
-    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', 403)
+    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', captcha.status ?? 403)
     if (!smtpConfigured()) return json('Email service is not configured. Contact your administrator.', 503)
 
     const email = String(body.email ?? '').trim().toLowerCase()

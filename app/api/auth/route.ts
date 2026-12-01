@@ -133,7 +133,7 @@ export async function POST(request: Request) {
 
   if (action === 'login') {
     const captcha = await verifyTurnstile(body.captchaToken, request)
-    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', 403)
+    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', captcha.status ?? 403)
     const identifier = String(body.username ?? '').trim().toLowerCase()
     const password = String(body.password ?? '')
     const user = await users.findOne({ $or: [{ username: identifier }, { email: identifier }] })
@@ -170,6 +170,8 @@ export async function POST(request: Request) {
     const isFirstSuperAdmin = !sessionUser && requestedRole === 'admin' && await users.countDocuments() === 0
     if (!managementAdmin && !isFirstSuperAdmin) return json('Only a Super Admin or Admin can create accounts. Initial Super Admin setup is only available before the first account is created.', 403)
     if (sessionUser && !isSuperAdmin(sessionUser.role) && requestedRole === 'admin') return json('Only a Super Admin can create a Super Admin account.', 403)
+    const captcha = await verifyTurnstile(body.captchaToken, request)
+    if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', captcha.status ?? 403)
     if (username.length < 3) return json('Username must be 3+ characters')
     if (!email.includes('@')) return json('A valid email is required')
     if (!phoneNumber) return json('Enter a valid Ethiopian phone number with country code +251, for example +251 91 234 5678.')
