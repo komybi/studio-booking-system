@@ -29,6 +29,9 @@ export default function TurnstileWidget({ siteKey, onToken }: { siteKey: string;
       widgetId = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         theme: 'light',
+        size: 'normal',
+        // Always show the checkbox-style widget instead of hiding the challenge.
+        appearance: 'always',
         callback: (token: string) => { if (!cancelled) onTokenRef.current(token) },
         'expired-callback': () => { if (!cancelled) onTokenRef.current('') },
         'error-callback': () => { if (!cancelled) onTokenRef.current('') },
