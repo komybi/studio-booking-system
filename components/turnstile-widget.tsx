@@ -77,9 +77,9 @@ export default function TurnstileWidget({
         size: 'normal',
         // Always show the checkbox-style widget instead of hiding the challenge.
         appearance: 'always',
-        callback: (token: string) => { if (!cancelled) onTokenRef.current(token) },
-        'expired-callback': () => { if (!cancelled) onTokenRef.current('') },
-        'error-callback': () => { if (!cancelled) onTokenRef.current('') },
+        callback: (token: string) => { if (mounted) onTokenRef.current(token) },
+        'expired-callback': () => { if (mounted) onTokenRef.current('') },
+        'error-callback': () => { if (mounted) onTokenRef.current('') },
       })
     }
 
