@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Check, Eye, EyeOff, Globe, X } from 'lucide-react'
 import TurnstileWidget from '@/components/turnstile-widget'
 import { useLanguage } from '@/lib/i18n'
+import { ETHIOPIAN_PHONE_PATTERN, normalizeEthiopianPhone } from '@/lib/phone'
 
 export default function RegisterPage() {
   const { language, setLanguage, t } = useLanguage()
@@ -91,108 +92,5 @@ export default function RegisterPage() {
     }
   }
 
-  return (
-    <main className="auth-shell">
-      <div className="auth-brand-lockup">
-        <img className="auth-logo-image" src="/ena-logo.png" alt="ENA Reliable News Source" />
-      </div>
-      <div className="auth-language-row">
-        <button
-          type="button"
-          className="language-toggle"
-          aria-label={t(language === 'en' ? 'Switch to Amharic' : 'Switch to English')}
-          title={t('Change language')}
-          onClick={() => setLanguage(language === 'en' ? 'am' : 'en')}
-        >
-          <Globe size={16} />
-          <span>{language === 'en' ? 'አማ' : 'EN'}</span>
-        </button>
-      </div>
-      <h1 className="auth-title">{t('Initial System Administrator')}</h1>
-      <p className="auth-subtitle">{t('Studio Booking System')}</p>
-      <div className="auth-card">
-        {bootstrapAvailable === true ? (
-          <form onSubmit={submit} className="auth-form">
-            <label>
-              {t('Full name')}
-              <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </label>
-            <label>
-              {t('Username')}
-              <input required minLength={3} autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-            </label>
-            <label>
-              {t('Email address')}
-              <input required type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </label>
-            <label>
-              {t('Phone number')}
-              <input required type="tel" value={form.phoneNumber} onChange={(e) => setForm({ ...form, phoneNumber: e.target.value })} />
-            </label>
-            <label>
-              {t('Password')}
-              <div className="password-field">
-                <input
-                  required
-                  minLength={8}
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowPassword((v) => !v)}
-                >
-                  {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                </button>
-              </div>
-            </label>
-            <label>
-              {t('Account role')}
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                <option value="admin">{t('Super Admin')}</option>
-              </select>
-            </label>
-            {turnstileEnabled && (
-              <TurnstileWidget
-                key={`register-${captchaResetKey}`}
-                siteKey={turnstileSiteKey}
-                onToken={setCaptchaToken}
-              />
-            )}
-            {message && (
-              <div className="form-message" role="alert">
-                {message}
-              </div>
-            )}
-            {toast && (
-              <div className="action-toast" role="status" aria-live="polite">
-                <span className="action-toast-icon"><Check size={18} /></span>
-                <p>{toast}</p>
-                <button type="button" className="action-toast-close" aria-label={t('Dismiss message')} onClick={() => setToast('')}>
-                  <X size={15} />
-                </button>
-              </div>
-            )}
-            <button className="primary-button" type="submit">
-              {t('Create account')}
-            </button>
-          </form>
-        ) : (
-          <p className="auth-subtitle" role={bootstrapError ? 'alert' : 'status'}>
-            {bootstrapError ||
-              (bootstrapAvailable === false
-                ? 'Initial setup is complete. Contact a Super Admin to create an account.'
-                : 'Checking initial account setup…')}
-          </p>
-        )}
-        <a className="auth-link" href="/">
-          {t('Back to login')}
-        </a>
-      </div>
-    </main>
-  )
+  return <main className="auth-shell"><div className="auth-brand-lockup"><img className="auth-logo-image" src="/ena-logo.png" alt="ENA Reliable News Source" /></div><div className="auth-language-row"><button type="button" className="language-toggle" aria-label={t(language === 'en' ? 'Switch to Amharic' : 'Switch to English')} title={t('Change language')} onClick={() => setLanguage(language === 'en' ? 'am' : 'en')}><Globe size={16} /><span>{language === 'en' ? 'አማ' : 'EN'}</span></button></div><h1 className="auth-title">{t("Initial System Administrator")}</h1><p className="auth-subtitle">{t("Studio Booking System")}</p><div className="auth-card">{bootstrapAvailable === true ? <form onSubmit={submit} className="auth-form"><label>{t("Full name")}<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label><label>{t("Username")}<input required minLength={3} autoComplete="username" value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} /></label><label>{t("Email address")}<input required type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label><label>{t("Phone number")}<input required type="tel" inputMode="tel" pattern={ETHIOPIAN_PHONE_PATTERN} title={t("Enter a valid Ethiopian phone number with country code +251, for example +251 91 234 5678")} placeholder="+251 91 234 5678" value={form.phoneNumber} onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })} onBlur={(event) => { const normalized = normalizeEthiopianPhone(event.target.value); if (normalized) setForm((current) => ({ ...current, phoneNumber: normalized })) }} /></label><label>{t("Password")}<div className="password-field"><input required minLength={8} type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button></div></label><label>{t("Account role")}<select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}><option value="admin">{t("Super Admin")}</option></select></label>{message && <div className="form-message" role="alert">{message}</div>}{toast && <div className="action-toast" role="status" aria-live="polite"><span className="action-toast-icon"><Check size={18} /></span><p>{toast}</p><button type="button" className="action-toast-close" aria-label={t("Dismiss message")} onClick={() => setToast('')}><X size={15} /></button></div>}<button className="primary-button" type="submit">{t("Create account")}</button></form> : <p className="auth-subtitle" role={bootstrapError ? 'alert' : 'status'}>{bootstrapError || (bootstrapAvailable === false ? 'Initial setup is complete. Contact a Super Admin to create an account.' : 'Checking initial account setup…')}</p>}<a className="auth-link" href="/">{t("Back to login")}</a></div></main>
 }

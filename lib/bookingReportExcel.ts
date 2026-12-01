@@ -41,7 +41,6 @@ export type BookingReportData = {
 }
 
 const columns: { label: string; value: (booking: ReportBooking) => string | number }[] = [
-  { label: 'Booking ID', value: (booking) => booking.id },
   { label: 'Program', value: (booking) => booking.title },
   { label: 'Requester', value: (booking) => booking.requesterName || booking.requestedBy },
   { label: 'Username', value: (booking) => booking.requestedBy },
@@ -226,10 +225,27 @@ export function buildBookingReportWorkbook(data: BookingReportData) {
 export function buildBookingReportCsv(data: BookingReportData) {
   const escape = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`
   const rows = [
+    // Excel only honours the regional list separator unless this hint is present.
+    'sep=,',
     columns.map((column) => escape(column.label)).join(','),
     ...data.bookings.map((booking) => columns.map((column) => escape(column.value(booking))).join(',')),
   ]
   return `\uFEFF${rows.join('\r\n')}`
+}
+
+/** Excel opens this directly as a formatted table, even where CSV file associations are broken. */
+export function buildBookingReportExcelTable(data: BookingReportData) {
+  const escape = (value: string | number) => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+  const headers = columns.map((column) => `<th>${escape(column.label)}</th>`).join('')
+  const rows = data.bookings.map((booking) =>
+    `<tr>${columns.map((column) => `<td>${escape(column.value(booking))}</td>`).join('')}</tr>`,
+  ).join('')
+  const empty = '<tr><td colspan="' + columns.length + '">No bookings recorded for this period.</td></tr>'
+  return `\uFEFF<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><title>${escape(data.periodLabel)} report</title><style>table{border-collapse:collapse;width:100%}th,td{border:1px solid #767676;padding:6px 8px;text-align:left;vertical-align:top}th{background:#e8eef5;font-weight:bold}td{mso-number-format:'\\@'}</style></head><body><table><thead><tr>${headers}</tr></thead><tbody>${rows || empty}</tbody></table></body></html>`
 }
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -261,5 +277,12 @@ export function downloadBookingReportCsv(data: BookingReportData) {
   triggerDownload(
     new Blob([buildBookingReportCsv(data)], { type: 'text/csv;charset=utf-8' }),
     `studio-bookings-${reportFileKey(data.periodKey)}.csv`,
+  )
+}
+
+export function downloadBookingReportExcelTable(data: BookingReportData) {
+  triggerDownload(
+    new Blob([buildBookingReportExcelTable(data)], { type: 'application/vnd.ms-excel;charset=utf-8' }),
+    `studio-bookings-${reportFileKey(data.periodKey)}.xls`,
   )
 }

@@ -73,11 +73,13 @@ export default function TurnstileWidget({
 
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
-        theme,
-        size,
-        callback: (token: string) => { if (mounted) onTokenRef.current(token) },
-        'expired-callback': () => { if (mounted) onTokenRef.current('') },
-        'error-callback': () => { if (mounted) onTokenRef.current('') },
+        theme: 'light',
+        size: 'normal',
+        // Always show the checkbox-style widget instead of hiding the challenge.
+        appearance: 'always',
+        callback: (token: string) => { if (!cancelled) onTokenRef.current(token) },
+        'expired-callback': () => { if (!cancelled) onTokenRef.current('') },
+        'error-callback': () => { if (!cancelled) onTokenRef.current('') },
       })
     }
 

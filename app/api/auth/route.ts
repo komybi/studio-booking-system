@@ -6,6 +6,7 @@ import { getDb } from '@/lib/db'
 import { defaultDepartments, departmentKey, normalizeDepartmentName } from '@/lib/departments'
 import { getMailFrom } from '@/lib/mail'
 import { createSession, rolePayload, setSessionCookie } from '@/lib/authSession'
+import { normalizeEthiopianPhone } from '@/lib/phone'
 import { getRoleDefinitions, isKnownRole, userHasManagementAccess } from '@/lib/roleAccess'
 import { verifyTurnstile } from '@/lib/turnstile'
 import { appRoleLabel, isSuperAdmin, normalizeAppRole } from '@/lib/userRoles'
@@ -72,12 +73,12 @@ export async function PATCH(request: Request) {
     const email = String(body.email ?? '').trim().toLowerCase()
     const role = String(body.role ?? '')
     const department = normalizeDepartmentName(body.department)
-    const phoneNumber = String(body.phoneNumber ?? '').trim()
+    const phoneNumber = normalizeEthiopianPhone(String(body.phoneNumber ?? '').trim())
     const roleKey = normalizeAppRole(role)
     if (!username || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !(await isKnownRole(db, roleKey))) {
       return json('Enter a valid name, email, and account role.')
     }
-    if (!phoneNumber) return json('A phone number is required.')
+    if (!phoneNumber) return json('Enter a valid Ethiopian phone number with country code +251, for example +251 91 234 5678.')
     if (roleKey === 'department_head' && !department) return json('Select the department for this Department Head.')
     if (isSuperAdmin(currentUser.role)) {
       if (roleKey !== 'admin' && username === currentUser.username) return json('You cannot remove your own Super Admin access.', 400)
@@ -160,7 +161,7 @@ export async function POST(request: Request) {
     const requestedRole = normalizeAppRole(body.role)
     if (!(await isKnownRole(db, requestedRole))) return json('Choose a role from the list.')
     const department = normalizeDepartmentName(body.department)
-    const phoneNumber = String(body.phoneNumber ?? '').trim()
+    const phoneNumber = normalizeEthiopianPhone(String(body.phoneNumber ?? '').trim())
     const cookieStore = await cookies()
     const token = cookieStore.get('studioflow_session')?.value
     const session = token ? await sessions.findOne({ token, expiresAt: { $gt: new Date() } }) : null
@@ -173,7 +174,7 @@ export async function POST(request: Request) {
     if (!captcha.ok) return json(captcha.error ?? 'Verification failed.', captcha.status ?? 403)
     if (username.length < 3) return json('Username must be 3+ characters')
     if (!email.includes('@')) return json('A valid email is required')
-    if (!phoneNumber) return json('A phone number is required.')
+    if (!phoneNumber) return json('Enter a valid Ethiopian phone number with country code +251, for example +251 91 234 5678.')
     if (requestedRole === 'department_head') {
       if (!department) return json('Select the department for this Department Head.')
       if (!await isKnownDepartment(db, department)) return json('Choose a department from the list.')
