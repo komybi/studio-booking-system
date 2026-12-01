@@ -6,6 +6,7 @@ import { getDb } from '@/lib/db'
 import { getTodayIso } from '@/lib/ethiopicCalendar'
 import { ensureReservationIndex, findNextAvailableTime, getAvailableStudios, getReservationConflicts, normalizeStudioName, reservationSlots, studioCNewsReservations, studioNames, timeInMinutes, type ScheduledBooking } from '@/lib/bookingAvailability'
 import { publishBookingNotification } from '@/lib/bookingNotifications'
+import { normalizeEthiopianPhone } from '@/lib/phone'
 import { rolePayload } from '@/lib/authSession'
 import { canCreateBookingRequest, canViewAllBookings, canViewCalendar, isStudioAdmin, type AccessPermission, type FunctionalityPermission } from '@/lib/userRoles'
 
@@ -186,6 +187,14 @@ function parseBookingDetails(body: Record<string, unknown>):
     equipment: String(body.equipment ?? '').trim(),
     notes: String(body.notes ?? '').trim(),
   }
+  const phoneNumber = normalizeEthiopianPhone(booking.phoneNumber)
+  if (!phoneNumber) return { error: 'Enter a valid Ethiopian phone number with country code +251, for example +251 91 234 5678' }
+  booking.phoneNumber = phoneNumber
+  if (booking.presenterPhone) {
+    const presenterPhone = normalizeEthiopianPhone(booking.presenterPhone)
+    if (!presenterPhone) return { error: 'Enter a valid Ethiopian presenter phone number with country code +251, for example +251 91 234 5678' }
+    booking.presenterPhone = presenterPhone
+  }
   const start = timeInMinutes(booking.startTime)
   const end = timeInMinutes(booking.endTime)
   const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(booking.date) ? new Date(`${booking.date}T00:00:00.000Z`) : null
@@ -233,8 +242,8 @@ export async function POST(request: Request) {
   const parsed = parseBookingDetails({
     ...body,
     responsiblePerson: user.name,
-    responsibleEmail: user.email ?? '',
-    phoneNumber: user.phoneNumber ?? '',
+    responsibleEmail: String(body.responsibleEmail ?? '').trim() || (user.email ?? ''),
+    phoneNumber: String(body.phoneNumber ?? '').trim() || (user.phoneNumber ?? ''),
   })
   if ('error' in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 })
   if (parsed.booking.date < getTodayIso()) {

@@ -29,7 +29,6 @@ type BookingReportRow = {
 }
 
 const columns: { label: string; width: number; value: (booking: BookingReportRow) => string }[] = [
-  { label: 'Booking ID', width: 1.2, value: (booking) => booking.id },
   { label: 'Program', width: 1.6, value: (booking) => booking.title },
   { label: 'Requester', width: 1.2, value: (booking) => booking.requesterName || booking.requestedBy },
   { label: 'Username / email', width: 1.4, value: (booking) => [booking.requestedBy, booking.requesterEmail].filter(Boolean).join(' / ') },

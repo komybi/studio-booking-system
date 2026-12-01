@@ -41,7 +41,6 @@ export type BookingReportData = {
 }
 
 const columns: { label: string; value: (booking: ReportBooking) => string | number }[] = [
-  { label: 'Booking ID', value: (booking) => booking.id },
   { label: 'Program', value: (booking) => booking.title },
   { label: 'Requester', value: (booking) => booking.requesterName || booking.requestedBy },
   { label: 'Username', value: (booking) => booking.requestedBy },
