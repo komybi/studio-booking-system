@@ -740,6 +740,7 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: #dfe6ed; }
 .google-button { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #d8e0e8; border-radius: 12px; background: #fff; color: #172840; font-size: 14px; font-weight: 700; cursor: pointer; }
 .google-button:hover:not(:disabled) { background: #f8fbff; border-color: var(--ena-cyan); }
+.google-button:focus-visible { outline: 3px solid rgba(0, 168, 200, .35); outline-offset: 2px; }
 .google-button:disabled { opacity: .55; cursor: not-allowed; }
 .google-mark { color: #4285f4; font-size: 20px; font-weight: 900; line-height: 1; }
 /* Turnstile widget — reserve space to prevent layout shift while the iframe loads */

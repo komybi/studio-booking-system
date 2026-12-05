@@ -841,9 +841,13 @@ export default function Page() {
     <main className="auth-shell">
       <div className="auth-brand-lockup"><img className="auth-logo-image" src="/ena-logo.png" alt="ENA Reliable News Source" /></div>
       <h1 className="auth-title">{t("Studio Booking System")}</h1>
-      <p className="auth-subtitle">{t("Please login to continue")}</p>
+      <p className="auth-subtitle">{t("Sign in to continue")}</p>
       <div className="auth-card">
         <div className="auth-language-row"><button type="button" className="language-toggle" aria-label={t(language === 'en' ? 'Switch to Amharic' : 'Switch to English')} title={t('Change language')} onClick={() => setLanguage(language === 'en' ? 'am' : 'en')}><Globe size={16} /><span>{language === 'en' ? 'አማ' : 'EN'}</span></button></div>
+        {authConfig.googleEnabled && <>
+          <button type="button" className="google-button" onClick={() => { window.location.href = '/api/auth/google' }}><span className="google-mark" aria-hidden="true">G</span>{t('Sign in with Google')}</button>
+          <div className="auth-divider"><span>{t("or")}</span></div>
+        </>}
         <form onSubmit={submitAuth} className="auth-form">
           <label>{t("Username or email")}<input required autoComplete="username" placeholder={t("Enter username or email")} value={auth.username} onChange={(event) => setAuth({ ...auth, username: event.target.value })} /></label>
           <label>{t("Password")}<div className="password-field"><input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder={t("Enter your password")} value={auth.password} onChange={(event) => setAuth({ ...auth, password: event.target.value })} /><button type="button" className="password-toggle" aria-label={t(showPassword ? 'Hide password' : 'Show password')} onClick={() => setShowPassword((value) => !value)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button></div></label>
@@ -852,12 +856,6 @@ export default function Page() {
           {message && <div className="form-message" role="status">{message}</div>}
           <button className="primary-button" type="submit">{t("Login")}</button>
         </form>
-        {authConfig.googleEnabled && <>
-          <div className="auth-divider"><span>{t("or")}</span></div>
-          <button type="button" className="google-button" onClick={() => { window.location.href = '/api/auth/google' }}><span className="google-mark">G</span>{t('Sign in with Google')}</button>
-        </>}
-        <p className="switch-copy">{t("Need access? Contact your system administrator.")}</p>
-        <a className="auth-link" href="/register">{t("First-time setup")}</a>
         <p className="auth-footer">© 2026 ENA. All rights reserved.</p>
       </div>
       {toast && <div className="action-toast" role="status" aria-live="polite"><span className="action-toast-icon"><Check size={18} /></span><p>{toast.text}</p><button type="button" className="action-toast-close" aria-label={t("Dismiss message")} onClick={() => setToast(null)}><X size={15} /></button></div>}

@@ -26,7 +26,9 @@ export async function GET(request: NextRequest) {
     const profile = await fetchGoogleProfile(code, getAppUrl('/api/auth/google/callback', request.url).toString())
     if (!profile.emailVerified) return errorRedirect(request, 'Verify your Google email address before signing in.')
     const db = await getDb()
-    const user = await db.collection('users').findOne({ email: profile.email })
+    const users = db.collection('users')
+    const user = await users.findOne({ email: profile.email }) ?? (await users.find({}, { projection: { _id: 1, email: 1 } }).toArray())
+      .find((candidate) => typeof candidate.email === 'string' && candidate.email.trim().toLowerCase() === profile.email)
     if (!user) return errorRedirect(request, 'No studio account matches this Google email. Contact your administrator.')
 
     const token = await createSession(db, user._id)
