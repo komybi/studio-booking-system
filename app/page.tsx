@@ -96,6 +96,8 @@ function formatCreatedAt(value?: string | Date) {
 export default function Page() {
   const { language, setLanguage, t } = useLanguage()
   const [user, setUser] = useState<User | null>(null)
+  const [authChecking, setAuthChecking] = useState(true)
+  const [authSubmitting, setAuthSubmitting] = useState(false)
   const [auth, setAuth] = useState({ username: '', password: '' })
   const [authConfig, setAuthConfig] = useState({ googleEnabled: false, turnstileEnabled: false, turnstileSiteKey: '' })
   const [captchaToken, setCaptchaToken] = useState('')
@@ -219,6 +221,7 @@ export default function Page() {
       .then(async (response) => response.ok ? (await response.json()).user : null)
       .then((restored) => { if (active && restored) setUser(restored) })
       .catch(() => undefined)
+      .finally(() => { if (active) setAuthChecking(false) })
     return () => { active = false }
   }, [])
 
@@ -561,6 +564,7 @@ export default function Page() {
   async function submitAuth(event: FormEvent) {
     event.preventDefault()
     setMessage('')
+    setAuthSubmitting(true)
     try {
       const response = await fetch('/api/auth', {
         method: 'POST',
@@ -580,6 +584,8 @@ export default function Page() {
       setMessage('Unable to reach the server. Please try again.')
       setCaptchaToken('')
       setCaptchaResetKey((k) => k + 1)
+    } finally {
+      setAuthSubmitting(false)
     }
   }
   async function submitForgotPassword(event: FormEvent) {
@@ -837,6 +843,15 @@ export default function Page() {
     }
   }, [user, t])
 
+  if (!user && (authChecking || authSubmitting)) return <main className="auth-shell" aria-busy="true">
+    <div className="auth-brand-lockup"><img className="auth-logo-image" src="/ena-logo.png" alt="ENA Reliable News Source" /></div>
+    <h1 className="auth-title">{t("Studio Booking System")}</h1>
+    <div className="auth-card auth-progress" role="status" aria-live="polite">
+      <span className="auth-progress-spinner" aria-hidden="true" />
+      <p>{t(authSubmitting ? 'Logging in...' : 'Checking your session...')}</p>
+    </div>
+  </main>
+
   if (!user) return <>
     <main className="auth-shell">
       <div className="auth-brand-lockup"><img className="auth-logo-image" src="/ena-logo.png" alt="ENA Reliable News Source" /></div>
@@ -845,7 +860,7 @@ export default function Page() {
       <div className="auth-card">
         <div className="auth-language-row"><button type="button" className="language-toggle" aria-label={t(language === 'en' ? 'Switch to Amharic' : 'Switch to English')} title={t('Change language')} onClick={() => setLanguage(language === 'en' ? 'am' : 'en')}><Globe size={16} /><span>{language === 'en' ? 'አማ' : 'EN'}</span></button></div>
         {authConfig.googleEnabled && <>
-          <button type="button" className="google-button" onClick={() => { window.location.href = '/api/auth/google' }}><span className="google-mark" aria-hidden="true">G</span>{t('Sign in with Google')}</button>
+          <button type="button" className="google-button" onClick={() => { setAuthSubmitting(true); window.location.href = '/api/auth/google' }}><span className="google-mark" aria-hidden="true">G</span>{t('Sign in with Google')}</button>
           <div className="auth-divider"><span>{t("or")}</span></div>
         </>}
         <form onSubmit={submitAuth} className="auth-form">

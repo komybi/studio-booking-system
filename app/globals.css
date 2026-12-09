@@ -243,6 +243,11 @@ body { font-family: var(--font-geist-sans), Inter, ui-sans-serif, system-ui, san
 .password-toggle { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; border: 0; background: transparent; color: #77889a; cursor: pointer; }
 .auth-card .primary-button { min-height: 48px; width: 100%; justify-content: center; border-radius: 12px; font-size: 14px; background: var(--ena-deep); }
 .auth-card .primary-button:hover { background: var(--ena-cyan); }
+.auth-card.auth-progress { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 82px; padding: 20px; }
+.auth-progress p { margin: 0; color: #14283a; font-size: 13px; font-weight: 700; }
+.auth-progress-spinner { width: 20px; height: 20px; flex: 0 0 20px; border: 2px solid rgba(0, 64, 80, .16); border-top-color: var(--ena-deep); border-radius: 50%; animation: auth-progress-spin .8s linear infinite; }
+@keyframes auth-progress-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .auth-progress-spinner { animation: none; } }
 
 body.standard-user-view .side-nav > button:nth-of-type(4),
 body.standard-user-view .side-nav > button:nth-of-type(5),
