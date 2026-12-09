@@ -1,10 +1,13 @@
+const googleClientId = () => (process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID)?.trim()
+const googleClientSecret = () => (process.env.AUTH_GOOGLE_SECRET ?? process.env.GOOGLE_CLIENT_SECRET)?.trim()
+
 export function googleConfigured() {
-  return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim())
+  return Boolean(googleClientId() && googleClientSecret())
 }
 
 export function googleAuthUrl(redirectUri: string, state: string) {
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
-  url.searchParams.set('client_id', process.env.GOOGLE_CLIENT_ID!.trim())
+  url.searchParams.set('client_id', googleClientId()!)
   url.searchParams.set('redirect_uri', redirectUri)
   url.searchParams.set('response_type', 'code')
   url.searchParams.set('scope', 'openid email profile')
@@ -19,8 +22,8 @@ export async function fetchGoogleProfile(code: string, redirectUri: string) {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       code,
-      client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+      client_id: googleClientId()!,
+      client_secret: googleClientSecret()!,
       redirect_uri: redirectUri,
       grant_type: 'authorization_code',
     }),

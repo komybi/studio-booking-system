@@ -10,6 +10,7 @@ const EVENT_NAME = 'studioflow-language-change'
 const amharic: Record<string, string> = {
   'Studio Booking System': 'የስቱዲዮ ቦታ ማስያዣ ስርዓት',
   'Please login to continue': 'ለመቀጠል እባክዎን ይገቡ።',
+  'Sign in to continue': 'ለመቀጠል ይግቡ።',
   'Username or email': 'የተጠቃሚ ስም ወይም ኢሜይል',
   'Enter username or email': 'የተጠቃሚ ስም ወይም ኢሜይል ያስገቡ',
   Password: 'የይለፍ ቃል',
@@ -17,6 +18,8 @@ const amharic: Record<string, string> = {
   'Hide password': 'የይለፍ ቃል ደብቅ',
   'Show password': 'የይለፍ ቃል አሳይ',
   Login: 'ግባ',
+  'Logging in...': 'በመግባት ላይ...',
+  'Checking your session...': 'ክፍለ ጊዜዎን በመፈተሽ ላይ...',
   'Need access? Contact your system administrator.': 'መዳረሻ ይፈልጋሉ? ከስርዓት አስተዳዳሪዎ ጋር ይገናኙ።',
   'First-time setup': 'የመጀመሪያ ጊዜ ማዋቀር',
   'All rights reserved.': 'ሁሉም መብቶች ተጠብቀዋል።',
