@@ -54,7 +54,7 @@ const amharic: Record<string, string> = {
   Night: 'ሌሊት',
   'Day & Night': 'ቀን እና ሌሊት',
   'Day or night': 'ቀን ወይም ሌሊት',
-  'Nairobi time': 'የናይሮቢ ሰዓት',
+  'Ethiopian time': 'የኢትዮጵያ ሰዓት',
   'System Log': 'የስርዓት ምዝግብ',
   'Sign out': 'ውጣ',
   'Protected workspace': 'የተጠበቀ የስራ ቦታ',

@@ -34,7 +34,7 @@ export const ETHIOPIAN_MONTH_NAMES_AMHARIC = [
 ] as const
 
 const ETHIOPIAN_EPOCH_JDN = 1724221
-export const APP_TIME_ZONE = 'Africa/Nairobi'
+export const APP_TIME_ZONE = 'Africa/Addis_Ababa'
 const TIME_ZONE = APP_TIME_ZONE
 
 function gregorianToJdn(year: number, month: number, day: number) {
