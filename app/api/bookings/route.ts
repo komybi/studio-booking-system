@@ -79,7 +79,7 @@ async function notifyAdmins(db: Awaited<ReturnType<typeof getDb>>, booking: Reco
     eventKey: `booking-submitted:${bookingId}`,
     recipientUsername: admin.username,
     title: booking.priority === 'Urgent' ? 'Urgent booking needs review' : 'New booking request',
-    message: `${booking.title} · ${booking.department} · ${booking.studio} · ${booking.date} ${time} · Requested by ${requester}${reason}`,
+    message: `${booking.title} · ${booking.department} · ${booking.language} · ${booking.studio} · ${booking.date} ${time} · Requested by ${requester}${reason}`,
     bookingId,
     href: href.toString(),
     email: typeof admin.email === 'string' ? admin.email : undefined,
@@ -87,6 +87,7 @@ async function notifyAdmins(db: Awaited<ReturnType<typeof getDb>>, booking: Reco
     emailText: [
       `Program: ${booking.title}`,
       `Department: ${booking.department}`,
+      `Language: ${booking.language}`,
       `Studio: ${booking.studio}`,
       `Date and time: ${booking.date} ${time}`,
       `Priority: ${booking.priority}`,
@@ -138,6 +139,7 @@ async function conflictResponse(
 type BookingDetails = {
   title: string
   department: string
+  language: string
   date: string
   startTime: string
   endTime: string
@@ -169,6 +171,7 @@ function parseBookingDetails(body: Record<string, unknown>):
   const booking: BookingDetails = {
     title: String(body.title ?? '').trim(),
     department: String(body.department ?? '').trim(),
+    language: String(body.language ?? '').trim(),
     date: String(body.date ?? ''),
     startTime: String(body.startTime ?? ''),
     endTime: String(body.endTime ?? ''),
@@ -198,7 +201,7 @@ function parseBookingDetails(body: Record<string, unknown>):
   const start = timeInMinutes(booking.startTime)
   const end = timeInMinutes(booking.endTime)
   const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(booking.date) ? new Date(`${booking.date}T00:00:00.000Z`) : null
-  if (!booking.title || !booking.department || !booking.date || start === null || end === null || !booking.studio || !booking.responsiblePerson || !booking.phoneNumber) {
+  if (!booking.title || !booking.department || !booking.language || !booking.date || start === null || end === null || !booking.studio || !booking.responsiblePerson || !booking.phoneNumber) {
     return { error: 'Complete all required booking fields with a valid date, time, priority, and studio' }
   }
   if (priority === 'Urgent' && !booking.urgencyReason) return { error: 'A reason is required for urgent bookings' }

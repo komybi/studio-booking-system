@@ -4,6 +4,7 @@ type BookingReportRow = {
   id: string
   title: string
   department: string
+  language?: string
   date: string
   startTime: string
   endTime: string
@@ -33,6 +34,7 @@ const columns: { label: string; width: number; value: (booking: BookingReportRow
   { label: 'Requester', width: 1.2, value: (booking) => booking.requesterName || booking.requestedBy },
   { label: 'Username / email', width: 1.4, value: (booking) => [booking.requestedBy, booking.requesterEmail].filter(Boolean).join(' / ') },
   { label: 'Department', width: 0.9, value: (booking) => booking.department },
+  { label: 'Language', width: 0.8, value: (booking) => booking.language || '—' },
   { label: 'Studio', width: 0.8, value: (booking) => booking.studio || '—' },
   { label: 'Date', width: 1, value: (booking) => booking.date },
   { label: 'Time', width: 0.9, value: (booking) => `${booking.startTime} - ${booking.endTime}` },

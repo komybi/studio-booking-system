@@ -7,6 +7,7 @@ type ReportBooking = {
   id: string
   title: string
   department: string
+  language?: string
   date: string
   startTime: string
   endTime: string
@@ -46,6 +47,7 @@ const columns: { label: string; value: (booking: ReportBooking) => string | numb
   { label: 'Username', value: (booking) => booking.requestedBy },
   { label: 'Email', value: (booking) => booking.requesterEmail || '' },
   { label: 'Department', value: (booking) => booking.department },
+  { label: 'Language', value: (booking) => booking.language || '' },
   { label: 'Studio', value: (booking) => booking.studio || '' },
   { label: 'Date', value: (booking) => booking.date },
   { label: 'Start time', value: (booking) => booking.startTime },

@@ -28,6 +28,7 @@ export async function GET() {
         id: String(_id),
         title: booking.title ?? '',
         department: booking.department ?? '',
+        language: booking.language ?? '',
         date: booking.date ?? '',
         startTime: booking.startTime ?? '',
         endTime: booking.endTime ?? '',
