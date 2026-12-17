@@ -51,7 +51,6 @@ const amharic: Record<string, string> = {
   '4. Review your booking request': '4. የቦታ ማስያዣ ጥያቄዎን ይከልሱ',
   'Check the details below, then send the booking request.': 'ከዚህ በታች ያሉትን ዝርዝሮች ይመልከቱ፣ ከዚያ የቦታ ማስያዣ ጥያቄውን ይላኩ።',
   Morning: 'ጠዋት',
-  'Day/Afternoon': 'ቀን',
   Evening: 'ማታ',
   Night: 'ሌሊት',
   Day: 'ቀን',

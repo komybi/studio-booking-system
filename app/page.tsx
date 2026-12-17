@@ -36,11 +36,11 @@ function timeFromMinutes(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }
 
-type BookingLocalPeriod = 'morning' | 'dayAfternoon' | 'evening' | 'night'
+type BookingLocalPeriod = 'morning' | 'day' | 'evening' | 'night'
 
 const bookingLocalPeriodRanges: { period: BookingLocalPeriod; start: number; end: number }[] = [
   { period: 'morning', start: 0, end: 6 * 60 },
-  { period: 'dayAfternoon', start: 6 * 60, end: 12 * 60 },
+  { period: 'day', start: 6 * 60, end: 12 * 60 },
   { period: 'evening', start: 12 * 60, end: 18 * 60 },
   { period: 'night', start: 18 * 60, end: 24 * 60 },
 ]
@@ -48,9 +48,12 @@ const bookingLocalPeriodRanges: { period: BookingLocalPeriod; start: number; end
 function bookingLocalPeriods(startTime: string, endTime: string): BookingLocalPeriod[] {
   const start = timeInMinutes(startTime)
   const end = timeInMinutes(endTime)
-  if (start === null || end === null || end <= start) return []
+  if (start === null || end === null || end === start) return []
+  const intervals = end > start
+    ? [{ start, end }]
+    : [{ start, end: 24 * 60 }, { start: 0, end }]
   return bookingLocalPeriodRanges
-    .filter((period) => start < period.end && end > period.start)
+    .filter((period) => intervals.some((interval) => interval.start < period.end && interval.end > period.start))
     .map(({ period }) => period)
 }
 
@@ -60,14 +63,14 @@ function BookingLocalPeriodBadges({ periods }: { periods: BookingLocalPeriod[] }
 
   const labels: Record<BookingLocalPeriod, string> = {
     morning: 'Morning',
-    dayAfternoon: 'Day/Afternoon',
+    day: 'Day',
     evening: 'Evening',
     night: 'Night',
   }
 
   return <span className="booking-daynight" role="group" aria-label={t('Local period')}>
     {periods.map((period) => {
-      const isDaylight = period === 'morning' || period === 'dayAfternoon'
+      const isDaylight = period === 'morning' || period === 'day'
       const PeriodIcon = isDaylight ? Sun : Moon
       return <span key={period} className={`booking-daynight-badge ${isDaylight ? 'day' : 'night'} active`}><PeriodIcon size={13} /> {t(labels[period])}</span>
     })}
