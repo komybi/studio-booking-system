@@ -7,8 +7,8 @@ export const bookingColumns = [
   { value: 'priority', label: 'Priority' },
   { value: 'urgencyReason', label: 'Urgency reason' },
   { value: 'guests', label: 'Guest details' },
-  { value: 'presenter', label: 'Presenter / contact' },
-  { value: 'broadcastType', label: 'Broadcast type' },
+  { value: 'presenter', label: 'Interviewer / contact' },
+  { value: 'broadcastType', label: 'Production type' },
   { value: 'createdAt', label: 'Request created' },
   { value: 'status', label: 'Status' },
 ] as const

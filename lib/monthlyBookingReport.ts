@@ -1,4 +1,6 @@
 import { jsPDF } from 'jspdf'
+import { APP_TIME_ZONE } from '@/lib/ethiopicCalendar'
+import { normalizeProductionType } from '@/lib/productionTypes'
 
 type BookingReportRow = {
   id: string
@@ -40,15 +42,15 @@ const columns: { label: string; width: number; value: (booking: BookingReportRow
   { label: 'Time', width: 0.9, value: (booking) => `${booking.startTime} - ${booking.endTime}` },
   { label: 'Priority', width: 0.7, value: (booking) => booking.priority },
   { label: 'Urgency reason', width: 1.4, value: (booking) => booking.urgencyReason || '—' },
-  { label: 'Responsible person', width: 1.2, value: (booking) => [booking.responsiblePerson, booking.responsibleEmail].filter(Boolean).join(' / ') || '—' },
+  { label: 'Director/Chief Editor', width: 1.2, value: (booking) => [booking.responsiblePerson, booking.responsibleEmail].filter(Boolean).join(' / ') || '—' },
   { label: 'Status', width: 0.8, value: (booking) => booking.status },
   { label: 'Approved by', width: 1.1, value: (booking) => booking.reviewedByName || booking.reviewedBy || '—' },
-  { label: 'Reviewed at', width: 1, value: (booking) => booking.reviewedAt ? new Date(booking.reviewedAt).toLocaleString() : '—' },
-  { label: 'Request created', width: 1, value: (booking) => booking.createdAt ? new Date(booking.createdAt).toLocaleString() : '—' },
+  { label: 'Reviewed at', width: 1, value: (booking) => booking.reviewedAt ? new Date(booking.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : '—' },
+  { label: 'Request created', width: 1, value: (booking) => booking.createdAt ? new Date(booking.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : '—' },
   { label: 'Phone', width: 1, value: (booking) => booking.phoneNumber || '—' },
   { label: 'Guest / count', width: 1, value: (booking) => [booking.guest, booking.guestCount === undefined ? '' : `Count: ${booking.guestCount}`].filter(Boolean).join(' / ') || '—' },
-  { label: 'Presenter / phone', width: 1.2, value: (booking) => [booking.presenterName, booking.presenterPhone].filter(Boolean).join(' / ') || '—' },
-  { label: 'Broadcast type', width: 1, value: (booking) => booking.broadcastType || '—' },
+  { label: 'Interviewer / phone', width: 1.2, value: (booking) => [booking.presenterName, booking.presenterPhone].filter(Boolean).join(' / ') || '—' },
+  { label: 'Production type', width: 1, value: (booking) => normalizeProductionType(booking.broadcastType) || '—' },
   { label: 'Urgency reason', width: 1.4, value: (booking) => booking.urgencyReason || '—' },
 ]
 

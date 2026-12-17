@@ -3,6 +3,9 @@
  * Generates a standard OOXML workbook with inline string cells.
  */
 
+import { normalizeProductionType } from '@/lib/productionTypes'
+import { APP_TIME_ZONE } from '@/lib/ethiopicCalendar'
+
 type ReportBooking = {
   id: string
   title: string
@@ -54,20 +57,20 @@ const columns: { label: string; value: (booking: ReportBooking) => string | numb
   { label: 'End time', value: (booking) => booking.endTime },
   { label: 'Priority', value: (booking) => booking.priority },
   { label: 'Urgency reason', value: (booking) => booking.urgencyReason || '' },
-  { label: 'Responsible person', value: (booking) => booking.responsiblePerson || '' },
-  { label: 'Responsible email', value: (booking) => booking.responsibleEmail || '' },
+  { label: 'Director/Chief Editor', value: (booking) => booking.responsiblePerson || '' },
+  { label: 'Director/Chief Editor email', value: (booking) => booking.responsibleEmail || '' },
   { label: 'Phone', value: (booking) => booking.phoneNumber || '' },
   { label: 'Guest', value: (booking) => booking.guest || '' },
   { label: 'Guest count', value: (booking) => booking.guestCount ?? '' },
-  { label: 'Presenter', value: (booking) => booking.presenterName || '' },
-  { label: 'Presenter phone', value: (booking) => booking.presenterPhone || '' },
-  { label: 'Broadcast type', value: (booking) => booking.broadcastType || '' },
+  { label: 'Interviewer', value: (booking) => booking.presenterName || '' },
+  { label: 'Interviewer phone', value: (booking) => booking.presenterPhone || '' },
+  { label: 'Production type', value: (booking) => normalizeProductionType(booking.broadcastType) },
   { label: 'Equipment', value: (booking) => booking.equipment || '' },
   { label: 'Notes', value: (booking) => booking.notes || '' },
   { label: 'Status', value: (booking) => booking.status },
   { label: 'Approved by', value: (booking) => booking.reviewedByName || booking.reviewedBy || '' },
-  { label: 'Reviewed at', value: (booking) => (booking.reviewedAt ? new Date(booking.reviewedAt).toLocaleString() : '') },
-  { label: 'Request created', value: (booking) => (booking.createdAt ? new Date(booking.createdAt).toLocaleString() : '') },
+  { label: 'Reviewed at', value: (booking) => (booking.reviewedAt ? new Date(booking.reviewedAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : '') },
+  { label: 'Request created', value: (booking) => (booking.createdAt ? new Date(booking.createdAt).toLocaleString(undefined, { timeZone: APP_TIME_ZONE }) : '') },
 ]
 
 function xmlEscape(value: string) {

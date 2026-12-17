@@ -462,7 +462,7 @@ body.standard-user-view .side-nav > button:last-of-type { display: flex !importa
 .overview-requests-table { min-width: 900px; }
 .overview-requests-table tbody tr { cursor: pointer; }
 .overview-requests-table tbody tr:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.studio-adjustment-fields { display: grid; gap: 16px; }
+.studio-reschedule-fields { display: grid; gap: 16px; }
 .booking-section-actions { display: flex; align-items: center; gap: 12px; }
 .booking-studio { display: block; margin-top: 4px; color: #8d98a6; font-size: 11px; }
 .review-actions { align-items: center; margin-top: 0; }
@@ -529,7 +529,7 @@ body.standard-user-view .side-nav > button:last-of-type { display: flex !importa
 .booking-action-button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; font-size: 12px; font-weight: 750; transition: background .16s ease, box-shadow .16s ease, transform .16s ease; }
 .booking-action-button:hover { transform: translateY(-1px); box-shadow: 0 5px 12px #00405018; }
 .booking-action-button:focus-visible, .wizard-back-button:focus-visible, .wizard-cancel-button:focus-visible, .wizard-next-button:focus-visible, .wizard-submit-button:focus-visible { outline: 3px solid var(--ena-cyan); outline-offset: 2px; }
-.booking-action-adjust { border-color: #d7e1eb; background: #fff; color: #314760 !important; }
+.booking-action-reschedule { border-color: #d7e1eb; background: #fff; color: #314760 !important; }
 .booking-action-approve { background: #16835d; color: #fff !important; }
 .booking-action-approve:hover { background: #126d4e; }
 .booking-action-reject { background: #fff0ed; color: #b74437 !important; }

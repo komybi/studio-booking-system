@@ -94,8 +94,8 @@ async function notifyAdmins(db: Awaited<ReturnType<typeof getDb>>, booking: Reco
       `Urgency reason: ${booking.urgencyReason || 'Not applicable'}`,
       `Requester: ${requester}`,
       `Requester email: ${booking.requesterEmail || 'Not provided'}`,
-      `Responsible person: ${booking.responsiblePerson}`,
-      `Responsible email: ${booking.responsibleEmail || 'Not provided'}`,
+      `Director/Chief Editor: ${booking.responsiblePerson}`,
+      `Director/Chief Editor email: ${booking.responsibleEmail || 'Not provided'}`,
       `Phone: ${booking.phoneNumber}`,
       `Review: ${href.toString()}`,
     ].join('\n'),
@@ -195,7 +195,7 @@ function parseBookingDetails(body: Record<string, unknown>):
   booking.phoneNumber = phoneNumber
   if (booking.presenterPhone) {
     const presenterPhone = normalizeEthiopianPhone(booking.presenterPhone)
-    if (!presenterPhone) return { error: 'Enter a valid Ethiopian presenter phone number with country code +251, for example +251 91 234 5678' }
+    if (!presenterPhone) return { error: 'Enter a valid Ethiopian interviewer phone number with country code +251, for example +251 91 234 5678' }
     booking.presenterPhone = presenterPhone
   }
   const start = timeInMinutes(booking.startTime)
@@ -209,7 +209,7 @@ function parseBookingDetails(body: Record<string, unknown>):
   if (booking.guestKnown && !booking.guest) return { error: 'Enter a guest name or mark the guest as unknown' }
   if (!booking.guestKnown) booking.guest = 'Unknown'
   if (booking.responsibleEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.responsibleEmail)) {
-    return { error: 'Enter a valid responsible person email address' }
+    return { error: 'Enter a valid Director/Chief Editor email address' }
   }
   if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== booking.date || end <= start) {
     return { error: 'Enter a valid booking date and an end time after the start time' }
@@ -322,8 +322,12 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ message: 'A valid booking id is required' }, { status: 400 })
   }
 
-  if (body.action === 'adjust-schedule') {
-    if (!isStudioAdmin(user.role)) return NextResponse.json({ message: 'Studio Admin access required to adjust booking schedules' }, { status: 403 })
+  if (body.action === 'reschedule') {
+    if (!isStudioAdmin(user.role)) return NextResponse.json({ message: 'Studio Admin access required to reschedule bookings' }, { status: 403 })
+    const reason = String(body.reason ?? '').trim()
+    if (!reason || reason.length > 1000) {
+      return NextResponse.json({ message: 'Enter a reason for rescheduling (maximum 1000 characters)' }, { status: 400 })
+    }
     const startTime = String(body.startTime ?? '')
     const endTime = String(body.endTime ?? '')
     const studio = normalizeStudioName(String(body.studio ?? '').trim())
@@ -344,7 +348,7 @@ export async function PATCH(request: Request) {
     const bookingDate = typeof existing.date === 'string' ? existing.date : ''
     const parsedBookingDate = /^\d{4}-\d{2}-\d{2}$/.test(bookingDate) ? new Date(`${bookingDate}T00:00:00.000Z`) : null
     if (!parsedBookingDate || Number.isNaN(parsedBookingDate.getTime()) || parsedBookingDate.toISOString().slice(0, 10) !== bookingDate) {
-      return NextResponse.json({ message: 'This booking has an invalid date and cannot be adjusted' }, { status: 409 })
+      return NextResponse.json({ message: 'This booking has an invalid date and cannot be rescheduled' }, { status: 409 })
     }
 
     const requestedSchedule = { studio, startTime, endTime }
@@ -405,9 +409,10 @@ export async function PATCH(request: Request) {
 
     await db.collection('bookingAudit').insertOne({
       bookingId: body.id,
-      action: 'schedule-adjusted',
+      action: 'schedule-rescheduled',
       actor: user.username,
       changedFields,
+      reason,
       at: updatedAt,
     })
 
@@ -419,15 +424,15 @@ export async function PATCH(request: Request) {
       ? await publishBookingNotification(db, {
         eventKey: `booking-rescheduled:${body.id}:${updatedAt.getTime()}`,
         recipientUsername: requesterUsername,
-        title: 'Booking schedule adjusted',
-        message: `"${existing.title}" is now scheduled for ${existing.date}, ${startTime}-${endTime} in ${studio}.`,
+        title: 'Program rescheduled',
+        message: `"${existing.title}" is now scheduled for ${existing.date}, ${startTime}-${endTime} in ${studio}. Reason: ${reason}`,
         bookingId: body.id,
         href: '/',
         email: typeof existing.requesterEmail === 'string' && existing.requesterEmail
           ? existing.requesterEmail
           : typeof requester?.email === 'string' ? requester.email : undefined,
-        emailSubject: `Booking schedule adjusted: ${existing.title}`,
-        emailText: `"${existing.title}" has been rescheduled to ${existing.date}, ${startTime}-${endTime} in ${studio}.`,
+        emailSubject: `Program rescheduled: ${existing.title}`,
+        emailText: `"${existing.title}" has been rescheduled to ${existing.date}, ${startTime}-${endTime} in ${studio}.\n\nReason: ${reason}`,
       })
       : { emailStatus: 'skipped', telegramStatus: 'skipped' }
     return NextResponse.json({
@@ -439,7 +444,7 @@ export async function PATCH(request: Request) {
 
   if (body.action === 'edit') {
     if (user.role !== 'department_head') {
-      return NextResponse.json({ message: 'Studio Admins can adjust only booking time and studio; Department Heads can edit their own pending requests' }, { status: 403 })
+      return NextResponse.json({ message: 'Studio Admins can reschedule only booking time and studio; Department Heads can edit their own pending requests' }, { status: 403 })
     }
     const parsed = parseBookingDetails(body)
     if ('error' in parsed) return NextResponse.json({ message: parsed.error }, { status: 400 })
