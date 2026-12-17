@@ -42,13 +42,11 @@ function bookingDayPeriod(startTime: string, endTime: string): BookingDayPeriod 
   const start = timeInMinutes(startTime)
   const end = timeInMinutes(endTime)
   if (start === null || end === null || end <= start) return null
-  const dayStart = 6 * 60
-  const dayEnd = 18 * 60
-  const startsInDay = start >= dayStart && start < dayEnd
-  const endsInDay = end > dayStart && end <= dayEnd
-  if (startsInDay && endsInDay) return 'day'
-  if (!startsInDay && !endsInDay) return 'night'
-  return 'mixed'
+  const dayStart = 60
+  const dayEnd = 12 * 60
+  if (start >= dayStart && end <= dayEnd) return 'day'
+  if (start < dayEnd && end > dayStart) return 'mixed'
+  return 'night'
 }
 
 function getFreePeriods(bookings: Booking[], date: string, studio: string) {
