@@ -20,4 +20,4 @@ export function isValidEthiopianPhone(value: string): boolean {
 }
 
 /** HTML pattern for Ethiopian mobile phone inputs; spaces and dashes are tolerated and normalized on blur. */
-export const ETHIOPIAN_PHONE_PATTERN = '(\\+?251|0)?[\\s-]*[79](?:[\\s-]*[0-9]){8}'
+export const ETHIOPIAN_PHONE_PATTERN = '(\\+?251|0)?[\\s\\-]*[79](?:[\\s\\-]*[0-9]){8}'
