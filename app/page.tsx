@@ -11,6 +11,7 @@ import { defaultLanguages, normalizeLanguageName } from '@/lib/languages'
 import { dateLocale, useLanguage } from '@/lib/i18n'
 import { ETHIOPIAN_PHONE_PATTERN, normalizeEthiopianPhone } from '@/lib/phone'
 import { allBookingColumns, appRoleLabel, appRoles, type AccessPermission, type AppRole, type BookingColumn, bookingColumns, canAccessSection, canCreateBookingRequest, canViewAllBookings, dashboardPermissions, defaultBookingColumnsForRole, functionalityPermissions, type FunctionalityPermission, hasManagementAccess, isStudioAdmin, isSuperAdmin, managementPermissions, type ManagementPermission, permissionsWithManagementOverview, type RoleDefinition } from '@/lib/userRoles'
+import { publishProductTourUser } from '@/components/product-tour'
 
 type User = { username: string; email?: string; name: string; role: AppRole; roleLabel?: string; department?: string; phoneNumber?: string; permissions?: AccessPermission[]; functionalities?: FunctionalityPermission[]; bookingColumns?: BookingColumn[]; managementPermissions?: ManagementPermission[] }
 type RegisteredUser = { username: string; email: string; name: string; role: string; roleLabel?: string; department?: string; phoneNumber?: string; status: string }
@@ -210,6 +211,19 @@ export default function Page() {
     ...(canViewCalendarSection ? [['Calendar', CalendarDays] as [string, React.ElementType]] : []),
     ...(canViewReportsSection ? [['Reports', FileBarChart] as [string, React.ElementType]] : []),
   ]
+
+  useEffect(() => {
+    publishProductTourUser(user)
+  }, [user])
+
+  useEffect(() => {
+    const handleTourNavigation = (event: Event) => {
+      const section = (event as CustomEvent<'Bookings'>).detail
+      if (section === 'Bookings' && canViewBookings) setActive(section)
+    }
+    window.addEventListener('studioflow-product-tour-navigate', handleTourNavigation)
+    return () => window.removeEventListener('studioflow-product-tour-navigate', handleTourNavigation)
+  }, [canViewBookings])
 
   function showSuccess(text: string) {
     setMessage('')

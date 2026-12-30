@@ -1,6 +1,8 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import 'driver.js/dist/driver.css'
 import './globals.css'
+import ProductTour from '@/components/product-tour'
 
 export const metadata: Metadata = {
   title: 'Studio Booking System',
@@ -32,6 +34,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="antialiased">
         {children}
+        <ProductTour />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

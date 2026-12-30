@@ -9,6 +9,18 @@ const EVENT_NAME = 'studioflow-language-change'
 
 const amharic: Record<string, string> = {
   'Studio Booking System': 'የስቱዲዮ ቦታ ማስያዣ ሲስተም',
+  Menu: 'ማውጫ',
+  'Use the menu to move between sections.': 'በክፍሎች መካከል ለመንቀሳቀስ ማውጫውን ይጠቀሙ።',
+  'See a summary of studio activity and booking requests.': 'የስቱዲዮ እንቅስቃሴ እና የቦታ ማስያዣ ጥያቄዎችን ማጠቃለያ ይመልከቱ።',
+  'View reservations and check request status.': 'ቦታ ማስያዣዎችን እና የጥያቄዎችን ሁኔታ ይመልከቱ።',
+  'Select New booking to start a booking request.': 'የቦታ ማስያዣ ጥያቄ ለመጀመር አዲስ ቦታ ማስያዣን ይምረጡ።',
+  'Check studio reservations and availability by date.': 'የስቱዲዮ ቦታ ማስያዣዎችን እና በቀን ያለውን ነፃ ጊዜ ይመልከቱ።',
+  'Switch between English and Amharic here. The tour follows your selected language.': 'እዚህ በእንግሊዝኛ እና በአማርኛ መካከል ይቀይሩ። ጉብኝቱ የመረጡትን ቋንቋ ይከተላል።',
+  'Find updates about booking activity here.': 'ስለ ቦታ ማስያዣ እንቅስቃሴ የሚመጡ ማሳወቂያዎችን እዚህ ይመልከቱ።',
+  'Skip tour': 'ጉብኝቱን ዝለል',
+  Finish: 'ጨርስ',
+  '{{current}} of {{total}}': '{{current}} ከ {{total}}',
+  'Take a tour': 'ጉብኝት ጀምር',
   'Please login to continue': 'ለመቀጠል እባክዎን ይገቡ',
   'Sign in to continue': 'ይግቡ',
   'Username or email': 'የተጠቃሚ ስም ወይም ኢሜይል',
