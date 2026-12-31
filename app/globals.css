@@ -765,3 +765,11 @@ body, .app-shell { background: var(--ena-soft); color: var(--ena-ink); }
 .role-add-form .permission-fieldset { flex: 1 1 240px; min-width: 220px; }
 .booking-form .permission-grid { grid-template-columns: 1fr; }
 .role-table { min-width: 1120px; }
+
+.product-tour-trigger { position: fixed; right: 20px; bottom: 20px; z-index: 80; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid #d6e0e8; border-radius: 999px; background: #fff; color: #17324d; box-shadow: 0 4px 16px rgba(23, 50, 77, .14); font-size: 13px; font-weight: 700; cursor: pointer; }
+.product-tour-trigger:hover { border-color: var(--ena-cyan); color: var(--ena-deep); }
+.product-tour-trigger:focus-visible { outline: 3px solid rgba(0, 168, 200, .35); outline-offset: 3px; }
+.driver-popover .product-tour-skip { margin-right: 8px; }
+@media (max-width: 640px) {
+  .product-tour-trigger { right: 12px; bottom: 12px; }
+}
